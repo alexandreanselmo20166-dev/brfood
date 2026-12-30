@@ -30,6 +30,10 @@ export const DEMO_STORE: StoreView = {
       item("calabresa", "Calabresa", "Calabresa e cebola", 5200, [size, extras]),
       item("portuguesa", "Portuguesa", "Presunto, ovo, ervilha e cebola", 5600, [size], false),
     ] },
+    { id: "doces", name: "Sobremesas", products: [
+      item("pudim", "Pudim da casa", "Calda de caramelo, fatia generosa", 1400),
+      item("brigadeiro", "Torta de brigadeiro", "Chocolate meio amargo", 1600),
+    ] },
     { id: "bebidas", name: "Bebidas", products: [
       item("suco", "Suco de laranja", "500 ml", 1200),
       item("agua", "Água sem gás", "500 ml", 500),

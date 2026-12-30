@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import { ProductArt } from "./ProductArt";
 import { selectionError, unitPrice } from "../lib/cart";
 import { formatBRL } from "../lib/demo-stores";
 import type { Product } from "../lib/store";
 
-type Props = { product: Product; onClose: () => void; onAdd: (optionIds: string[]) => void };
+type Props = { product: Product; category: string; onClose: () => void; onAdd: (optionIds: string[]) => void };
 
-export function ProductDialog({ product, onClose, onAdd }: Props) {
+export function ProductDialog({ product, category, onClose, onAdd }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -15,6 +16,10 @@ export function ProductDialog({ product, onClose, onAdd }: Props) {
 
   return (
     <dialog ref={ref} className="sheet" onClose={onClose} aria-labelledby="produto">
+      <div className="sheet-art">
+        <ProductArt name={product.name} category={category} />
+      </div>
+      <div className="sheet-body">
       <h2 id="produto">{product.name}</h2>
       <p>{product.description}</p>
       {product.groups.map((group) => (
@@ -44,6 +49,7 @@ export function ProductDialog({ product, onClose, onAdd }: Props) {
         </fieldset>
       ))}
       {error && <p className="error" role="alert">{error}</p>}
+      </div>
       <div className="actions">
         <button type="button" className="ghost" onClick={() => ref.current?.close()}>Voltar</button>
         <button

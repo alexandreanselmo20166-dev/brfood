@@ -1,3 +1,4 @@
+import { dishFor } from "../../app/lib/dish";
 import { describe, expect, it } from "vitest";
 import { addItem, cartLines, findProduct, parseCart, selectionError } from "../../app/lib/cart";
 import { DEMO_STORE } from "../../app/lib/demo-menu";
@@ -34,5 +35,13 @@ describe("loja", () => {
   it("escolhe texto legível sobre a cor da loja", () => {
     expect(textOn("#8a2b12")).toBe("#fbfcff");
     expect(textOn("#ffd21f")).toBe("#000000");
+  });
+});
+
+describe("ilustração do produto", () => {
+  it("usa o nome antes da categoria e aceita não saber", () => {
+    expect(dishFor("Pizza de chocolate", "Sobremesas")).toBe("pizza");
+    expect(dishFor("Do dia", "Marmitas")).toBe("marmita");
+    expect(dishFor("Item 7", "Diversos")).toBeNull();
   });
 });

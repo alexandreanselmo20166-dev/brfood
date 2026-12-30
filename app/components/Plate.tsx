@@ -4,7 +4,39 @@ import type { Dish } from "../lib/demo-stores";
 export function Plate({ dish }: { dish: Dish }) {
   return (
     <svg className="plate" viewBox="0 0 100 100" aria-hidden="true">
-      <circle cx="50" cy="50" r="38" fill="#fff" />
+      <ellipse cx="50" cy="88" rx="32" ry="4" fill="#0e1433" opacity=".18" />
+      {dish !== "bebida" && <circle cx="50" cy="50" r="38" fill="#fff" />}
+      {dish === "bebida" && (
+        <>
+          <path fill="#fff" opacity=".9" d="M28 22h44l-6 64H34z" />
+          <path fill="#ffa41b" d="M31 36h38l-4.6 47H35.6z" />
+          <path stroke="#d6304a" strokeWidth="4" d="M56 58L70 6" />
+          <circle cx="68" cy="28" r="12" fill="#f6dc8b" />
+          <circle cx="68" cy="28" r="9" fill="#ffa41b" />
+          <path stroke="#f6dc8b" strokeWidth="1.5" d="M59 28h18M68 19v18M62 22l12 12M74 22L62 34" />
+          {[[43, 52], [54, 68], [46, 72]].map(([x, y]) => <rect key={y} x={x} y={y} width="9" height="9" rx="2" fill="#fff" opacity=".45" />)}
+        </>
+      )}
+      {dish === "doce" && (
+        <>
+          <path fill="#6d3b1f" d="M24 66l52-22v18L24 80z" />
+          <path fill="#f6dc8b" d="M24 56l52-22v10L24 66z" />
+          <path fill="#8a4a26" d="M24 56l30-26 22 4z" />
+          <circle cx="55" cy="30" r="7" fill="#d6304a" />
+          <path fill="#1f7a4d" d="M56 24q6-10 12-7-3 8-12 7" />
+        </>
+      )}
+      {dish === "marmita" && (
+        <>
+          <circle cx="50" cy="50" r="31" fill="#f4efe2" />
+          <path fill="#fffdf6" d="M22 50a28 28 0 0 1 28-28v28z" />
+          <path fill="#6d3b1f" d="M50 22a28 28 0 0 1 28 28H50z" />
+          <path fill="#e59a3c" d="M50 50h28a28 28 0 0 1-28 28z" />
+          <path fill="#2f8a57" d="M50 50v28a28 28 0 0 1-28-28z" />
+          {[[34, 36], [40, 42], [38, 30], [62, 36], [68, 42]].map(([x, y]) => <circle key={`${x}${y}`} cx={x} cy={y} r="2.5" fill="#e59a3c" />)}
+          {[[34, 60], [42, 66]].map(([x, y]) => <circle key={x} cx={x} cy={y} r="5" fill="#d94a32" />)}
+        </>
+      )}
       {dish === "pizza" && (
         <>
           <circle cx="50" cy="50" r="31" fill="#efc27a" />

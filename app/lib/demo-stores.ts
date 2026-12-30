@@ -1,5 +1,5 @@
 /** Lojas fictícias do protótipo. Saem na Fase 4, quando a página ler o banco. */
-export type Dish = "pizza" | "burger" | "salada" | "acai";
+export type Dish = "pizza" | "burger" | "salada" | "acai" | "bebida" | "doce" | "marmita";
 
 export type DemoStore = { name: string; category: string; dish: Dish; minutes: string; feeCents: number };
 

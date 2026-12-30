@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { data, isRouteErrorResponse } from "react-router";
+import { CategoryNav } from "../components/CategoryNav";
 import { Checkout } from "../components/Checkout";
+import { ProductArt } from "../components/ProductArt";
 import { ProductDialog } from "../components/ProductDialog";
+import { StoreArt } from "../components/StoreArt";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { addItem, cartLines, parseCart, startingPrice, type CartItem } from "../lib/cart";
 import { cloudflareContext } from "../lib/context";
@@ -10,6 +13,7 @@ import { formatBRL } from "../lib/demo-stores";
 import { fetchStore, type Product, type StoreView } from "../lib/store";
 import { placeOrder, type OrderResult } from "../lib/place-order.server";
 import { textOn } from "../lib/theme";
+import "../styles/store.css";
 import type { Route } from "./+types/store";
 
 export function meta({ loaderData }: Route.MetaArgs): Route.MetaDescriptors {
@@ -78,85 +82,97 @@ export default function Store({ loaderData }: Route.ComponentProps) {
     );
   }
 
+  const categoryOf = (id: string) => store.categories.find((c) => c.products.some((p) => p.id === id))?.name ?? "";
+  const count = (productId: string) => lines.filter((l) => l.productId === productId).reduce((n, l) => n + l.quantity, 0);
+  const itemCount = lines.reduce((n, l) => n + l.quantity, 0);
+  const choose = (product: Product) => (product.groups.length ? setOpen(product) : update(addItem(items, product.id, [])));
+
   return (
     <div className="store-page" style={color ? ({ "--store": color, "--on-store": textOn(color) } as React.CSSProperties) : undefined}>
-      <header className="store-head">
-        <div className="wrap">
+      <header className="store-hero">
+        <StoreArt seed={store.slug} cols={8} rows={8} className="mural" />
+        <div className="hero-panel">
           <div className="bar">
-            <p>{store.paused ? "Fechada no momento" : `Preparo em cerca de ${store.prepMinutes} min`}</p>
+            <p className={store.paused ? "status closed" : "status"}>{store.paused ? "Fechada no momento" : "Recebendo pedidos"}</p>
             <ThemeToggle />
           </div>
-          <h1>{store.name}</h1>
-          <p>{store.description}</p>
-          <p className="facts">
-            {store.fees[0] && <span>Entrega a partir de {formatBRL(store.fees[0].cents)}</span>}
-            {store.minOrderCents > 0 && <span>Pedido mínimo {formatBRL(store.minOrderCents)}</span>}
-          </p>
+          {/* O tamanho do nome se ajusta ao comprimento para caber sem quebrar no meio. */}
+          <h1 style={{ "--chars": Math.max(...store.name.split(" ").map((w) => w.length), 5) } as React.CSSProperties}>{store.name}</h1>
+          {store.description && <p className="tagline">{store.description}</p>}
+          <dl className="facts">
+            <div><dt>Preparo</dt><dd>{store.prepMinutes} min</dd></div>
+            {store.fees[0] && <div><dt>Entrega desde</dt><dd>{formatBRL(store.fees[0].cents)}</dd></div>}
+            {store.minOrderCents > 0 && <div><dt>Pedido mínimo</dt><dd>{formatBRL(store.minOrderCents)}</dd></div>}
+          </dl>
         </div>
       </header>
 
-      <main className="wrap">
-        {store.categories.length === 0 && <p>Esta loja ainda não publicou o cardápio.</p>}
-        {store.categories.map((category) => (
-          <section key={category.id} aria-labelledby={`c-${category.id}`}>
-            <h2 id={`c-${category.id}`}>{category.name}</h2>
-            <ul className="menu">
-              {category.products.map((product) => (
-                <li key={product.id}>
-                  <div>
-                    <h3>{product.name}</h3>
-                    <p>{product.description}</p>
-                    <strong>{startingPrice(product) > product.priceCents && "a partir de "}{formatBRL(startingPrice(product))}</strong>
-                  </div>
-                  <button
-                    type="button"
-                    className="solid"
-                    disabled={!ready || !product.available || store.paused}
-                    aria-label={`Escolher ${product.name}`}
-                    onClick={() => (product.groups.length ? setOpen(product) : update(addItem(items, product.id, [])))}
-                  >
-                    {product.available ? "Escolher" : "Esgotado"}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+      {store.categories.length > 1 && <CategoryNav categories={store.categories} />}
 
-        {(lines.length > 0 || ordered) && (
-          <section className="cart" id="carrinho" aria-labelledby="titulo-carrinho">
-            <h2 id="titulo-carrinho">Seu pedido</h2>
-            <ul>
-              {lines.map((line) => (
-                <li key={`${line.productId}:${line.optionIds.join()}`}>
-                  <div>
-                    <h3>{line.name}</h3>
-                    {line.extras.length > 0 && <p>{line.extras.join(", ")}</p>}
-                    <p>{formatBRL(line.totalCents)}</p>
-                  </div>
-                  <div className="qty">
-                    <button type="button" className="ghost" aria-label={`Menos um: ${line.name}`} onClick={() => change(line, -1)}>−</button>
-                    <span>{line.quantity}</span>
-                    <button type="button" className="ghost" aria-label={`Mais um: ${line.name}`} onClick={() => change(line, 1)}>+</button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-            {lines.length > 0 && <p className="total">Subtotal <strong>{formatBRL(subtotal)}</strong></p>}
-            {lines.length > 0 && missing > 0 && <p>Faltam {formatBRL(missing)} para o pedido mínimo.</p>}
-            {ready && <Checkout store={store} lines={lines} subtotal={subtotal} onSent={clear} />}
-          </section>
-        )}
-        {demo && <p className="note">Loja de demonstração: nomes, preços e pedidos são fictícios.</p>}
+      <main className="wrap store-main">
+        <div>
+          {store.categories.length === 0 && <p className="empty">O cardápio está sendo preparado. Volte daqui a pouco.</p>}
+          {store.categories.map((category) => (
+            <section key={category.id} id={`c-${category.id}`} aria-labelledby={`h-${category.id}`}>
+              <h2 id={`h-${category.id}`}>{category.name}</h2>
+              <ul className="menu">
+                {category.products.map((product, index) => (
+                  <li key={product.id} className={index === 0 && category === store.categories[0] ? "dish feature" : "dish"} data-sold-out={!product.available || undefined}>
+                    <ProductArt name={product.name} category={category.name} />
+                    <div className="dish-text">
+                      <h3>{product.name}</h3>
+                      <p>{product.description}</p>
+                      <strong>{startingPrice(product) > product.priceCents && <small>a partir de </small>}{formatBRL(startingPrice(product))}</strong>
+                    </div>
+                    <button type="button" className="add" disabled={!ready || !product.available || store.paused} aria-label={`Escolher ${product.name}`} onClick={() => choose(product)}>
+                      {!product.available ? "Esgotado" : count(product.id) > 0 ? <span key={count(product.id)} className="badge">{count(product.id)}</span> : <span aria-hidden="true">+</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+          {demo && <p className="note">Loja de demonstração: nomes, preços e pedidos são fictícios.</p>}
+        </div>
+
+        <aside className="cart" id="carrinho" aria-labelledby="titulo-carrinho" data-empty={!(lines.length > 0 || ordered) || undefined}>
+          <h2 id="titulo-carrinho">Seu pedido</h2>
+          {lines.length === 0 && !ordered && <p className="note">Toque no + de um produto para começar.</p>}
+          <ul>
+            {lines.map((line) => (
+              <li key={`${line.productId}:${line.optionIds.join()}`}>
+                <div>
+                  <h3>{line.name}</h3>
+                  {line.extras.length > 0 && <p>{line.extras.join(", ")}</p>}
+                  <p className="price">{formatBRL(line.totalCents)}</p>
+                </div>
+                <div className="qty">
+                  <button type="button" aria-label={`Menos um: ${line.name}`} onClick={() => change(line, -1)}>−</button>
+                  <span>{line.quantity}</span>
+                  <button type="button" aria-label={`Mais um: ${line.name}`} onClick={() => change(line, 1)}>+</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          {lines.length > 0 && <p className="total">Subtotal <strong>{formatBRL(subtotal)}</strong></p>}
+          {lines.length > 0 && missing > 0 && (
+            <div className="goal">
+              <progress max={store.minOrderCents} value={subtotal} aria-label="Pedido mínimo" />
+              <p>Faltam {formatBRL(missing)} para o pedido mínimo.</p>
+            </div>
+          )}
+          {ready && <Checkout store={store} lines={lines} subtotal={subtotal} onSent={clear} />}
+        </aside>
       </main>
 
       {hasCart && !cartVisible && (
         <a className="cart-bar" href="#carrinho">
+          <span key={itemCount} className="badge">{itemCount}</span>
           <span>Ver pedido</span>
-          <span>{formatBRL(subtotal)}</span>
+          <strong>{formatBRL(subtotal)}</strong>
         </a>
       )}
-      {open && <ProductDialog key={open.id} product={open} onClose={() => setOpen(null)} onAdd={(ids) => update(addItem(items, open.id, ids))} />}
+      {open && <ProductDialog key={open.id} product={open} category={categoryOf(open.id)} onClose={() => setOpen(null)} onAdd={(ids) => update(addItem(items, open.id, ids))} />}
     </div>
   );
 }

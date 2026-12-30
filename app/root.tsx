@@ -1,6 +1,6 @@
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration, useRouteLoaderData } from "react-router";
 import type { Route } from "./+types/root";
-import bricolage from "./assets/fonts/bricolage-700.woff2?url";
+import bricolage from "./assets/fonts/bricolage-var.woff2?url";
 import instrument from "./assets/fonts/instrument-400.woff2?url";
 import { themeFromCookie } from "./lib/theme";
 import "./styles/app.css";
