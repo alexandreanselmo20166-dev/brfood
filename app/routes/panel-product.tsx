@@ -1,4 +1,6 @@
 import { Form, Link, redirect } from "react-router";
+import { PageHero } from "../components/PageHero";
+import { ProductArt } from "../components/ProductArt";
 import { formatBRL } from "../lib/demo-stores";
 import { FormError, integer, money, moneyInput, text } from "../lib/forms";
 import { check, dbContext, formAction, loadStore, requireUserMiddleware, userContext } from "../lib/panel.server";
@@ -64,10 +66,19 @@ export default function PanelProduct({ loaderData, actionData }: Route.Component
   const { slug, product } = loaderData;
   return (
     <>
-      <p><Link to={`/painel/${slug}`}>Voltar para a loja</Link></p>
-      <h1>{product.name}</h1>
+      <PageHero seed={product.name} title={product.name}>
+        <p><Link className="hero-button" to={`/painel/${slug}`}>Voltar para a loja</Link></p>
+      </PageHero>
+      <div className="wrap columns">
+      <div className="side">
+        <div className="preview">
+          <ProductArt name={product.name} category="" />
+          <p className="note">Sem foto, o cliente vê esta ilustração.</p>
+        </div>
+      </div>
+      <div className="stack">
       {actionData?.error && <p className="error toast" role="alert">{actionData.error}</p>}
-      <Form method="post" className="form card" key={product.id}>
+      <Form method="post" className="form block" key={product.id}>
         <label>Nome<input name="nome" required maxLength={100} defaultValue={product.name} /></label>
         <label>Descrição<input name="descricao" maxLength={500} defaultValue={product.description} /></label>
         <label>Preço<input name="preco" inputMode="decimal" defaultValue={moneyInput(product.price_cents)} /></label>
@@ -77,7 +88,7 @@ export default function PanelProduct({ loaderData, actionData }: Route.Component
       <h2>Escolhas do cliente</h2>
       <p className="note">Use para tamanho, sabores, adicionais, ponto da carne ou acompanhamentos.</p>
       {[...product.option_groups].sort((a, b) => a.position - b.position).map((group) => (
-        <section key={group.id} className="card">
+        <section key={group.id} className="block">
           <h3>{group.name}</h3>
           <p className="note">De {group.min_select} a {group.max_select}, {RULES[group.price_rule as keyof typeof RULES]}.</p>
           <ul className="rows">
@@ -104,7 +115,7 @@ export default function PanelProduct({ loaderData, actionData }: Route.Component
         </section>
       ))}
 
-      <Form method="post" className="form card" preventScrollReset key={product.option_groups.length}>
+      <Form method="post" className="form block" preventScrollReset key={product.option_groups.length}>
         <h3>Novo grupo</h3>
         <label>Nome do grupo<input name="nome" required maxLength={60} placeholder="Tamanho, sabores, adicionais" /></label>
         <label>Mínimo de escolhas<input name="min" inputMode="numeric" defaultValue="0" /></label>
@@ -119,10 +130,12 @@ export default function PanelProduct({ loaderData, actionData }: Route.Component
         <button className="solid" name="intent" value="grupo">Criar grupo</button>
       </Form>
 
-      <details>
+      <details className="danger">
         <summary>Excluir este produto</summary>
         <Form method="post"><button className="ghost" name="intent" value="apagar-produto">Excluir {product.name} de vez</button></Form>
       </details>
+      </div>
+      </div>
     </>
   );
 }

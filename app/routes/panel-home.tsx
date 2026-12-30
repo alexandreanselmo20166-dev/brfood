@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { Form, Link, redirect } from "react-router";
+import { PageHero } from "../components/PageHero";
+import { StoreArt } from "../components/StoreArt";
 import { FormError, slugify, text } from "../lib/forms";
 import { check, dbContext, formAction, requireUserMiddleware, userContext } from "../lib/panel.server";
 import type { Route } from "./+types/panel-home";
@@ -35,27 +38,38 @@ export async function action({ request, context }: Route.ActionArgs) {
 }
 
 export default function PanelHome({ loaderData, actionData }: Route.ComponentProps) {
+  const [name, setName] = useState("");
+  const [address, setAddress] = useState("");
+  const preview = slugify(address || name);
   return (
     <>
-      <h1>Suas lojas</h1>
-      <ul className="rows">
-        {loaderData.stores.map((s) => (
-          <li key={s.slug}>
-            <Link to={`/painel/${s.slug}`}>{s.name}</Link>
-            <span>{s.status === "approved" ? "no ar" : "ainda não publicada"}</span>
-          </li>
-        ))}
-      </ul>
-      <h2>Nova loja</h2>
-      <Form method="post" className="form">
-        <label>Nome da loja<input name="nome" required maxLength={80} /></label>
-        <label>Endereço do link (opcional)<input name="endereco" maxLength={60} placeholder="pizzaria-do-ze" /></label>
-        {actionData?.error && <p className="error" role="alert">{actionData.error}</p>}
-        <button className="solid">Criar loja</button>
-      </Form>
-      <Form method="post">
-        <button className="ghost" name="intent" value="sair">Sair</button>
-      </Form>
+      <PageHero seed="suas-lojas" title="Suas lojas">
+        <p>Cada loja tem o próprio cardápio, o próprio link e os próprios pedidos.</p>
+      </PageHero>
+      <div className="wrap stack">
+        <ul className="store-cards">
+          {loaderData.stores.map((s) => (
+            <li key={s.slug}>
+              <StoreArt seed={s.slug} cols={6} rows={3} className="thumb" />
+              <Link to={`/painel/${s.slug}`} className="cover">{s.name}</Link>
+              <span className={s.status === "approved" ? "status" : "status closed"}>{s.status === "approved" ? "no ar" : "ainda não publicada"}</span>
+            </li>
+          ))}
+        </ul>
+        <section className="block">
+          <h2>Nova loja</h2>
+          <Form method="post" className="form">
+            <label>Nome da loja<input name="nome" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
+            <label>Endereço do link (opcional)<input name="endereco" maxLength={60} placeholder="pizzaria-do-ze" value={address} onChange={(e) => setAddress(e.target.value)} /></label>
+            <p className="link-preview">O link ficará <strong>/loja/{preview || "nome-da-loja"}</strong></p>
+            {actionData?.error && <p className="error" role="alert">{actionData.error}</p>}
+            <button className="solid big">Criar loja</button>
+          </Form>
+        </section>
+        <Form method="post">
+          <button className="ghost" name="intent" value="sair">Sair</button>
+        </Form>
+      </div>
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { data, Form, redirect, useNavigation } from "react-router";
+import { StoreArt } from "../components/StoreArt";
 import { dbContext } from "../lib/panel.server";
 import type { Route } from "./+types/login";
 
@@ -22,15 +23,19 @@ export async function action({ request, context }: Route.ActionArgs) {
 export default function Login({ actionData }: Route.ComponentProps) {
   const busy = useNavigation().state !== "idle";
   return (
-    <>
-      <h1>Entrar</h1>
-      <Form method="post" className="form">
-        <label>E-mail<input name="email" type="email" autoComplete="username" required /></label>
-        <label>Senha<input name="senha" type="password" autoComplete="current-password" required /></label>
-        {actionData?.error && <p className="error" role="alert">{actionData.error}</p>}
-        <button className="solid" disabled={busy}>Entrar</button>
-      </Form>
-      <p className="note">O acesso é criado por quem administra o serviço.</p>
-    </>
+    <div className="split">
+      <StoreArt seed="entrar" cols={8} rows={10} className="split-mural" />
+      <div className="split-form">
+        <h1>Sua cozinha, seus pedidos</h1>
+        <p className="lede">Entre para cuidar do cardápio e acompanhar o que chegou.</p>
+        <Form method="post" className="form">
+          <label>E-mail<input name="email" type="email" autoComplete="username" required /></label>
+          <label>Senha<input name="senha" type="password" autoComplete="current-password" required /></label>
+          {actionData?.error && <p className="error" role="alert">{actionData.error}</p>}
+          <button className="solid big" disabled={busy}>Entrar</button>
+        </Form>
+        <p className="note">O acesso é criado por quem administra o serviço.</p>
+      </div>
+    </div>
   );
 }

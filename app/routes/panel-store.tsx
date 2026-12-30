@@ -1,8 +1,11 @@
 import { useState } from "react";
 import { Form, Link } from "react-router";
+import { PageHero } from "../components/PageHero";
+import { ProductArt } from "../components/ProductArt";
 import { formatBRL } from "../lib/demo-stores";
 import { FormError, integer, money, moneyInput, text } from "../lib/forms";
 import { check, dbContext, formAction, loadStore, requireUserMiddleware, userContext } from "../lib/panel.server";
+import { textOn } from "../lib/theme";
 import type { Route } from "./+types/panel-store";
 
 export const middleware: Route.MiddlewareFunction[] = [requireUserMiddleware];
@@ -74,48 +77,93 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   });
 }
 
+const SWATCHES = [
+  ["#1b3fb5", "azul cobalto"], ["#8a2b12", "tijolo"], ["#1f6b45", "verde folha"],
+  ["#5b1f6e", "açaí"], ["#b3123f", "framboesa"], ["#1c1c22", "carvão"],
+] as const;
+
 export default function PanelStore({ loaderData, actionData }: Route.ComponentProps) {
   const { store, isMember, isAdmin, fees, categories } = loaderData;
   const [copied, setCopied] = useState(false);
+  // A cor muda na tela na hora; só é gravada ao salvar os dados.
+  const [color, setColor] = useState(store.theme_color ?? "#1b3fb5");
   const published = store.status === "approved";
   const path = `/loja/${store.slug}`;
-  const error = actionData?.error && <p className="error toast" role="alert">{actionData.error}</p>;
+  const steps = [
+    { done: categories.length > 0, label: "Criar uma categoria", href: "#cardapio" },
+    { done: categories.some((c) => c.products.length > 0), label: "Cadastrar um produto", href: "#cardapio" },
+    { done: fees.length > 0, label: "Definir a taxa de entrega", href: "#entrega" },
+    { done: !!store.phone, label: "Informar o WhatsApp", href: "#dados" },
+    { done: published, label: "Publicar", href: "#link" },
+  ];
+  const done = steps.filter((s) => s.done).length;
 
   return (
-    <>
-      <h1>{store.name}</h1>
-      {error}
-      <p><Link className="solid link" to="pedidos" relative="path">Ver pedidos</Link></p>
-      <section className="card">
-        <h2>Seu link de delivery</h2>
-        {published ? (
-          <>
-            <p><a href={path}>{path}</a></p>
-            <button type="button" className="ghost" onClick={async () => {
-              await navigator.clipboard.writeText(new URL(path, location.origin).href);
-              setCopied(true);
-            }}>{copied ? "Link copiado" : "Copiar link"}</button>
-          </>
-        ) : (
-          <>
-            <p>A loja ainda não está no ar.{!isAdmin && " Avise o administrador quando o cardápio estiver pronto."}</p>
-            {isAdmin && <Form method="post"><button className="solid" name="intent" value="publicar">Publicar loja</button></Form>}
-          </>
-        )}
-      </section>
+    <div style={{ "--store": color, "--on-store": textOn(color) } as React.CSSProperties}>
+      <PageHero seed={store.slug} title={store.name}>
+        <span className={published ? "status" : "status closed"}>{published ? "no ar" : "ainda não publicada"}</span>
+        <p><Link className="hero-button" to="pedidos" relative="path">Ver pedidos</Link></p>
+      </PageHero>
 
-      {!isMember ? <p>Só a equipe da loja altera os dados e o cardápio.</p> : (
-        <>
-          <section>
+      {isMember && (
+        <nav className="cats" aria-label="Partes do cadastro">
+          <ul className="wrap">
+            <li><a href="#cardapio">Cardápio</a></li>
+            <li><a href="#entrega">Entrega</a></li>
+            <li><a href="#dados">Dados da loja</a></li>
+          </ul>
+        </nav>
+      )}
+
+      <div className="wrap columns">
+        <div className="side">
+          <section className="ticket" id="link">
+            <h2>Seu link de delivery</h2>
+            {published ? (
+              <>
+                <p><a href={path}>{path}</a></p>
+                <button type="button" className="solid big" onClick={async () => {
+                  await navigator.clipboard.writeText(new URL(path, location.origin).href);
+                  setCopied(true);
+                }}>{copied ? "Link copiado" : "Copiar link"}</button>
+              </>
+            ) : (
+              <>
+                <p>A loja ainda não está no ar.{!isAdmin && " Avise o administrador quando o cardápio estiver pronto."}</p>
+                {isAdmin && <Form method="post"><button className="solid big" name="intent" value="publicar">Publicar loja</button></Form>}
+              </>
+            )}
+          </section>
+          {isMember && done < steps.length && (
+            <section className="block">
+              <h2>Falta pouco</h2>
+              <progress max={steps.length} value={done} aria-label="Preparação da loja" />
+              <p className="note">{done} de {steps.length} passos prontos</p>
+              <ol className="steps">
+                {steps.map((s) => (
+                  <li key={s.label} data-done={s.done || undefined}><a href={s.href}>{s.label}</a>{s.done && <span className="sr-only"> (feito)</span>}</li>
+                ))}
+              </ol>
+            </section>
+          )}
+        </div>
+
+        <div className="stack">
+          {actionData?.error && <p className="error toast" role="alert">{actionData.error}</p>}
+          {actionData && !actionData.error && <p className="saved toast" role="status">Salvo</p>}
+          {!isMember ? <p>Só a equipe da loja altera os dados e o cardápio.</p> : (
+            <>
+          <section className="block" id="cardapio">
             <h2>Cardápio</h2>
             {categories.length === 0 && <p>Para cadastrar um produto, crie primeiro uma categoria, como “Lanches” ou “Bebidas”.</p>}
             {categories.map((category) => (
-              <div key={category.id} className="card">
+              <div key={category.id} className="shelf">
                 <h3>{category.name}</h3>
-                <ul className="rows">
+                <ul className="rows products">
                   {[...category.products].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name)).map((p) => (
-                    <li key={p.id}>
-                      <Link to={`produto/${p.id}`} relative="path">{p.name}</Link>
+                    <li key={p.id} data-sold-out={!p.available || undefined}>
+                      <ProductArt name={p.name} category={category.name} />
+                      <Link to={`produto/${p.id}`} relative="path" className="cover">{p.name}</Link>
                       <span>{p.price_cents > 0 ? formatBRL(p.price_cents) : "preço nas opções"}</span>
                       <Form method="post" preventScrollReset>
                         <input type="hidden" name="id" value={p.id} />
@@ -152,7 +200,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
             </Form>
           </section>
 
-          <section className="card">
+          <section className="block" id="entrega">
             <h2>Taxas de entrega</h2>
             <ul className="rows">
               {fees.map((f) => (
@@ -172,22 +220,29 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
             </Form>
           </section>
 
-          <section className="card">
+          <section className="block" id="dados">
             <h2>Dados da loja</h2>
             <Form method="post" className="form" preventScrollReset key={store.id}>
               <label>Nome<input name="nome" required maxLength={80} defaultValue={store.name} /></label>
               <label>Descrição<input name="descricao" maxLength={500} defaultValue={store.description} /></label>
               <label>WhatsApp que recebe os pedidos<input name="whatsapp" inputMode="tel" maxLength={20} placeholder="11 99999-0000" defaultValue={store.phone ?? ""} /></label>
               <label>Chave Pix (opcional)<input name="pix" maxLength={140} defaultValue={store.pix_key ?? ""} /></label>
-              <label>Cor da loja<input name="cor" type="color" defaultValue={store.theme_color ?? "#1b3fb5"} /></label>
+              <label>Cor da loja<input name="cor" type="color" value={color} onChange={(e) => setColor(e.target.value)} /></label>
+              <div className="swatches">
+                {SWATCHES.map(([hex, label]) => (
+                  <button type="button" key={hex} style={{ background: hex }} aria-label={`Usar ${label}`} aria-pressed={color === hex} onClick={() => setColor(hex)} />
+                ))}
+              </div>
               <label>Pedido mínimo<input name="minimo" inputMode="decimal" defaultValue={moneyInput(store.min_order_cents)} /></label>
               <label>Tempo de preparo (minutos)<input name="preparo" inputMode="numeric" defaultValue={store.prep_time_minutes} /></label>
               <label className="choice"><input name="pausada" type="checkbox" defaultChecked={store.is_paused} />Pausar pedidos (loja fechada)</label>
-              <button className="solid" name="intent" value="loja">Salvar dados</button>
+              <button className="solid big" name="intent" value="loja">Salvar dados</button>
             </Form>
           </section>
-        </>
-      )}
-    </>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }

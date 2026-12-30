@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { Form, Link, useRevalidator } from "react-router";
+import { PageHero } from "../components/PageHero";
 import { formatBRL } from "../lib/demo-stores";
 import { FormError } from "../lib/forms";
 import { isPayment, PAYMENTS } from "../lib/order";
@@ -56,15 +57,17 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
 
   return (
     <>
-      <p><Link to={`/painel/${slug}`}>Voltar para a loja</Link></p>
-      <h1>Pedidos de {name}</h1>
-      <p className="note">A lista se atualiza sozinha a cada 20 segundos.</p>
+      <PageHero seed={slug} title={`Pedidos de ${name}`}>
+        <p>A lista se atualiza sozinha a cada 20 segundos.</p>
+        <p><Link className="hero-button" to={`/painel/${slug}`}>Voltar para a loja</Link></p>
+      </PageHero>
+      <div className="wrap tickets">
       {actionData?.error && <p className="error toast" role="alert">{actionData.error}</p>}
       {orders.length === 0 && <p>Nenhum pedido ainda. Divulgue o link da loja para os clientes.</p>}
       {orders.map((order) => {
         const address = (order.delivery_address as { texto?: string } | null)?.texto;
         return (
-          <section key={order.id} className="card" aria-label={`Pedido ${order.number}`}>
+          <section key={order.id} className="ticket order" data-status={order.status} aria-label={`Pedido ${order.number}`}>
             <h2>Pedido nº {order.number}: {LABEL[order.status] ?? order.status}</h2>
             <p className="note">{time.format(new Date(order.created_at))}</p>
             <ul className="rows">
@@ -89,6 +92,7 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
           </section>
         );
       })}
+      </div>
     </>
   );
 }

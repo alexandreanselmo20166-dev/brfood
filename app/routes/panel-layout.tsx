@@ -1,19 +1,21 @@
-import { isRouteErrorResponse, Link, Outlet } from "react-router";
+import { isRouteErrorResponse, Link, Outlet, useLocation } from "react-router";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { sessionMiddleware } from "../lib/panel.server";
+import "../styles/panel.css";
 import type { Route } from "./+types/panel-layout";
 
 export const middleware: Route.MiddlewareFunction[] = [sessionMiddleware];
 export const meta = () => [{ title: "Painel da loja" }, { name: "robots", content: "noindex" }];
 
 export default function PanelLayout() {
+  const login = useLocation().pathname === "/entrar";
   return (
-    <div className="panel wrap">
-      <div className="bar">
-        <Link to="/painel">Painel da loja</Link>
+    <div className="panel-app">
+      <div className={login ? "topbar over" : "topbar"}>
+        <Link to="/painel" className="brand">Painel da loja</Link>
         <ThemeToggle />
       </div>
-      <main>
+      <main className="panel-main">
         <Outlet />
       </main>
     </div>

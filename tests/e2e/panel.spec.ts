@@ -41,6 +41,10 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await page.getByRole("button", { name: "Adicionar produto" }).click();
   await accessible(page);
 
+  // A miniatura não pode cobrir o nome do produto.
+  const art = await page.locator(".products .art").boundingBox();
+  const title = await page.locator(".products .cover").boundingBox();
+  expect((art?.x ?? 0) + (art?.width ?? 0)).toBeLessThanOrEqual(title?.x ?? 0);
   await page.getByRole("link", { name: "Marmita do dia" }).click();
   await page.getByLabel("Nome do grupo").fill("Tamanho");
   await page.getByLabel("Mínimo de escolhas").fill("1");
