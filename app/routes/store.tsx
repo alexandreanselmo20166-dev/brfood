@@ -55,6 +55,16 @@ export default function Store({ loaderData }: Route.ComponentProps) {
   const [ordered, setOrdered] = useState(false);
   const clear = useCallback(() => { setOrdered(true); update([]); }, [update]);
   const lines = cartLines(store, items);
+  // A barra flutuante some quando o carrinho já está na tela, para não cobrir o formulário.
+  const [cartVisible, setCartVisible] = useState(false);
+  const hasCart = lines.length > 0;
+  useEffect(() => {
+    const cart = document.getElementById("carrinho");
+    if (!cart) return;
+    const observer = new IntersectionObserver(([entry]) => setCartVisible(!!entry?.isIntersecting));
+    observer.observe(cart);
+    return () => observer.disconnect();
+  }, [hasCart]);
   const subtotal = lines.reduce((sum, l) => sum + l.totalCents, 0);
   const missing = Math.max(store.minOrderCents - subtotal, 0);
   const color = store.color && /^#[0-9a-f]{6}$/i.test(store.color) ? store.color : null;
@@ -140,7 +150,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
         {demo && <p className="note">Loja de demonstração: nomes, preços e pedidos são fictícios.</p>}
       </main>
 
-      {lines.length > 0 && (
+      {hasCart && !cartVisible && (
         <a className="cart-bar" href="#carrinho">
           <span>Ver pedido</span>
           <span>{formatBRL(subtotal)}</span>

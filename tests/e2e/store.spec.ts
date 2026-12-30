@@ -10,7 +10,10 @@ test("cliente monta o pedido e ele continua após recarregar", async ({ page }) 
   await page.getByRole("button", { name: /^Adicionar/ }).click();
   await page.getByRole("button", { name: "Mais um: Margherita" }).click();
   await page.reload();
+  await page.evaluate(() => scrollTo(0, 0));
   await expect(page.getByRole("link", { name: /Ver pedido/ })).toContainText("122,00");
+  await page.locator("#carrinho").scrollIntoViewIfNeeded();
+  await expect(page.getByRole("link", { name: /Ver pedido/ })).toHaveCount(0);
 });
 
 for (const colorScheme of ["light", "dark"] as const) {
