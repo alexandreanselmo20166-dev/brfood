@@ -1,29 +1,31 @@
+import { imageUrl } from "./images";
+
 /** Leitura da loja e do cardápio pela API pública (a RLS decide o que aparece). */
 export type Option = { id: string; name: string; priceCents: number };
 export type PriceRule = "sum" | "max" | "avg";
 export type OptionGroup = { id: string; name: string; min: number; max: number; rule: PriceRule; options: Option[] };
-export type Product = { id: string; name: string; description: string; priceCents: number; available: boolean; groups: OptionGroup[] };
+export type Product = { id: string; name: string; description: string; priceCents: number; available: boolean; groups: OptionGroup[]; image?: string | null };
 export type StoreView = {
-  slug: string; name: string; description: string; color: string | null; paused: boolean;
+  slug: string; name: string; description: string; color: string | null; paused: boolean; logo?: string | null; cover?: string | null;
   minOrderCents: number; prepMinutes: number; phone: string | null; pixKey: string | null; fees: { maxMeters: number; cents: number }[];
   categories: { id: string; name: string; products: Product[] }[];
 };
 
 const SELECT =
-  "slug,name,description,theme_color,is_paused,min_order_cents,prep_time_minutes,phone,pix_key," +
+  "slug,name,description,logo_path,cover_path,theme_color,is_paused,min_order_cents,prep_time_minutes,phone,pix_key," +
   "delivery_fee_tiers(max_distance_m,fee_cents)," +
-  "menu_categories(id,name,position,active,products(id,name,description,price_cents,available,position," +
+  "menu_categories(id,name,position,active,products(id,name,description,image_path,price_cents,available,position," +
   "option_groups(id,name,min_select,max_select,price_rule,position,options(id,name,price_cents,available,position))))";
 
 type Positioned = { position: number };
 type Row = {
-  slug: string; name: string; description: string; theme_color: string | null; is_paused: boolean;
+  slug: string; name: string; description: string; theme_color: string | null; is_paused: boolean; logo_path?: string | null; cover_path?: string | null;
   min_order_cents: number; prep_time_minutes: number; phone: string | null; pix_key: string | null;
   delivery_fee_tiers: { max_distance_m: number; fee_cents: number }[];
   menu_categories: (Positioned & {
     id: string; name: string; active: boolean;
     products: (Positioned & {
-      id: string; name: string; description: string; price_cents: number; available: boolean;
+      id: string; name: string; description: string; image_path?: string | null; price_cents: number; available: boolean;
       option_groups: (Positioned & {
         id: string; name: string; min_select: number; max_select: number; price_rule: PriceRule;
         options: (Positioned & { id: string; name: string; price_cents: number; available: boolean })[];
@@ -34,9 +36,10 @@ type Row = {
 
 const byPosition = <T extends Positioned>(list: T[]) => [...list].sort((a, b) => a.position - b.position);
 
-export function toStoreView(row: Row): StoreView {
+export function toStoreView(row: Row, base = ""): StoreView {
   return {
     slug: row.slug, name: row.name, description: row.description, color: row.theme_color,
+    logo: imageUrl(base, row.logo_path ?? null), cover: imageUrl(base, row.cover_path ?? null),
     paused: row.is_paused, phone: row.phone, pixKey: row.pix_key, minOrderCents: row.min_order_cents, prepMinutes: row.prep_time_minutes,
     fees: [...row.delivery_fee_tiers]
       .sort((a, b) => a.max_distance_m - b.max_distance_m)
@@ -45,7 +48,7 @@ export function toStoreView(row: Row): StoreView {
       .map((c) => ({
         id: c.id, name: c.name,
         products: byPosition(c.products).map((p) => ({
-          id: p.id, name: p.name, description: p.description, priceCents: p.price_cents, available: p.available,
+          id: p.id, name: p.name, description: p.description, priceCents: p.price_cents, available: p.available, image: imageUrl(base, p.image_path ?? null),
           groups: byPosition(p.option_groups).map((g) => ({
             id: g.id, name: g.name, min: g.min_select, max: g.max_select, rule: g.price_rule,
             options: byPosition(g.options.filter((o) => o.available)).map((o) => ({ id: o.id, name: o.name, priceCents: o.price_cents })),
@@ -68,5 +71,5 @@ export async function fetchStore(url: string, key: string, slug: string, fetcher
   });
   if (!response.ok) throw new Error(`API respondeu ${response.status}`);
   const [row] = (await response.json()) as Row[];
-  return row ? toStoreView(row) : null;
+  return row ? toStoreView(row, url) : null;
 }

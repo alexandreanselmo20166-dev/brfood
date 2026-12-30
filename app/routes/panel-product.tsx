@@ -1,6 +1,13 @@
 import { Form, Link, redirect } from "react-router";
 import { PageHero } from "../components/PageHero";
 import { ProductArt } from "../components/ProductArt";
+import { ExtraFields } from "../components/ExtraFields";
+import { ImageInput } from "../components/ImageInput";
+import { cloudflareContext } from "../lib/context";
+import { readExtras } from "../lib/extras";
+import { addExtras } from "../lib/extras.server";
+import { imageUrl } from "../lib/images";
+import { readImage, removeImage, saveImage } from "../lib/images.server";
 import { formatBRL } from "../lib/demo-stores";
 import { FormError, integer, money, moneyInput, text } from "../lib/forms";
 import { check, dbContext, formAction, loadStore, requireUserMiddleware, userContext } from "../lib/panel.server";
@@ -14,10 +21,10 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const db = context.get(dbContext);
   const { store } = await loadStore(db, context.get(userContext).id, params.slug);
   const { data: product, error } = await db.from("products")
-    .select("id,name,description,price_cents,option_groups(id,name,min_select,max_select,price_rule,position,options(id,name,price_cents,position))")
+    .select("id,name,description,price_cents,image_path,option_groups(id,name,min_select,max_select,price_rule,position,options(id,name,price_cents,position))")
     .eq("id", params.id).eq("store_id", store.id).maybeSingle();
   if (error || !product) throw new Response(null, { status: 404 });
-  return { slug: store.slug, product };
+  return { slug: store.slug, product, image: imageUrl(context.get(cloudflareContext).env.SUPABASE_URL, product.image_path) };
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {
@@ -28,6 +35,13 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const product_id = params.id;
   const id = String(form.get("id") ?? "");
 
+  const current = async () => {
+    const found = await db.from("products").select("image_path").eq("id", product_id).eq("store_id", store_id).maybeSingle();
+    check(found);
+    if (!found.data) throw new FormError("Produto não encontrado.");
+    return found.data.image_path;
+  };
+
   return formAction(async () => {
     switch (String(form.get("intent"))) {
       case "produto":
@@ -35,9 +49,33 @@ export async function action({ request, params, context }: Route.ActionArgs) {
           name: text(form, "nome", "Nome", 100), description: text(form, "descricao", "Descrição", 500, false),
           price_cents: money(form, "preco", "Preço"),
         }).eq("id", product_id).eq("store_id", store_id).select("id"));
-      case "apagar-produto":
+      case "apagar-produto": {
+        const image = await current();
         check(await db.from("products").delete().eq("id", product_id).eq("store_id", store_id).select("id"));
+        await removeImage(db, image);
         return redirect(`/painel/${store.slug}`);
+      }
+      case "foto": {
+        const image = await readImage(form, "foto");
+        if (!image) throw new FormError("Escolha uma foto.");
+        const old = await current();
+        const path = await saveImage(db, store_id, image);
+        const saved = await db.from("products").update({ image_path: path }).eq("id", product_id).eq("store_id", store_id).select("id");
+        if (saved.error || saved.data.length === 0) await removeImage(db, path);
+        check(saved);
+        return removeImage(db, old);
+      }
+      case "remover-foto": {
+        const old = await current();
+        check(await db.from("products").update({ image_path: null }).eq("id", product_id).eq("store_id", store_id).select("id"));
+        return removeImage(db, old);
+      }
+      case "adicionais": {
+        const extras = readExtras(form);
+        if (extras.length === 0) throw new FormError("Escreva o nome do adicional.");
+        await current(); // o produto precisa ser desta loja
+        return addExtras(db, store_id, product_id, extras);
+      }
       case "grupo": {
         const min = integer(form, "min", "Mínimo", 0, 20);
         const max = integer(form, "max", "Máximo", 1, 20);
@@ -63,7 +101,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 }
 
 export default function PanelProduct({ loaderData, actionData }: Route.ComponentProps) {
-  const { slug, product } = loaderData;
+  const { slug, product, image } = loaderData;
+  const optionCount = product.option_groups.reduce((n, g) => n + g.options.length, 0);
   return (
     <>
       <PageHero seed={product.name} title={product.name}>
@@ -72,8 +111,15 @@ export default function PanelProduct({ loaderData, actionData }: Route.Component
       <div className="wrap columns">
       <div className="side">
         <div className="preview">
-          <ProductArt name={product.name} category="" />
-          <p className="note">Sem foto, o cliente vê esta ilustração.</p>
+          <ProductArt name={product.name} category="" image={image} />
+          {!image && <p className="note">Sem foto, o cliente vê esta ilustração.</p>}
+        </div>
+        <div className="block">
+          <Form method="post" encType="multipart/form-data" className="form" key={product.image_path}>
+            <ImageInput name="foto" label="Foto do produto" maxSide={1200} required />
+            <button className="solid" name="intent" value="foto">Salvar foto</button>
+          </Form>
+          {image && <Form method="post"><button className="ghost" name="intent" value="remover-foto">Remover foto</button></Form>}
         </div>
       </div>
       <div className="stack">
@@ -83,6 +129,11 @@ export default function PanelProduct({ loaderData, actionData }: Route.Component
         <label>Descrição<input name="descricao" maxLength={500} defaultValue={product.description} /></label>
         <label>Preço<input name="preco" inputMode="decimal" defaultValue={moneyInput(product.price_cents)} /></label>
         <button className="solid" name="intent" value="produto">Salvar produto</button>
+      </Form>
+
+      <Form method="post" className="form block" preventScrollReset key={`adicionais-${optionCount}`}>
+        <ExtraFields />
+        <button className="solid" name="intent" value="adicionais">Salvar adicionais</button>
       </Form>
 
       <h2>Escolhas do cliente</h2>

@@ -1,3 +1,5 @@
+import { readExtras } from "../../app/lib/extras";
+import { imageType } from "../../app/lib/images.server";
 import { describe, expect, it } from "vitest";
 import { cartLines, findProduct, startingPrice } from "../../app/lib/cart";
 import { DEMO_STORE } from "../../app/lib/demo-menu";
@@ -20,5 +22,21 @@ describe("campos do painel", () => {
   });
   it("cria o endereço do link a partir do nome", () => {
     expect(slugify("  Açaí & Cia. do Zé! ")).toBe("acai-cia-do-ze");
+  });
+});
+
+describe("adicionais e imagens", () => {
+  const form = (rows: [string, string][]) => {
+    const f = new FormData();
+    for (const [n, p] of rows) { f.append("adicional_nome", n); f.append("adicional_preco", p); }
+    return f;
+  };
+  it("ignora linhas em branco, trata valor vazio como grátis e recusa valor sem nome", () => {
+    expect(readExtras(form([["Bacon", "4,50"], ["", ""], ["Sachê", ""]]))).toEqual([{ name: "Bacon", cents: 450 }, { name: "Sachê", cents: 0 }]);
+    expect(() => readExtras(form([["", "2,00"]]))).toThrow("nome");
+  });
+  it("reconhece a imagem pelo conteúdo", () => {
+    expect(imageType(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))?.ext).toBe("jpg");
+    expect(imageType(new TextEncoder().encode("<svg onload=alert(1)>"))).toBeNull();
   });
 });

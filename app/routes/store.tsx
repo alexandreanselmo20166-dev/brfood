@@ -90,12 +90,15 @@ export default function Store({ loaderData }: Route.ComponentProps) {
   return (
     <div className="store-page" style={color ? ({ "--store": color, "--on-store": textOn(color) } as React.CSSProperties) : undefined}>
       <header className="store-hero">
-        <StoreArt seed={store.slug} cols={8} rows={8} className="mural" />
+        {store.cover
+          ? <img className="mural" src={store.cover} alt="" fetchPriority="high" />
+          : <StoreArt seed={store.slug} cols={8} rows={8} className="mural" />}
         <div className="hero-panel">
           <div className="bar">
             <p className={store.paused ? "status closed" : "status"}>{store.paused ? "Fechada no momento" : "Recebendo pedidos"}</p>
             <ThemeToggle />
           </div>
+          {store.logo && <img className="logo" src={store.logo} alt={`Logo de ${store.name}`} />}
           {/* O tamanho do nome se ajusta ao comprimento para caber sem quebrar no meio. */}
           <h1 style={{ "--chars": Math.max(...store.name.split(" ").map((w) => w.length), 5) } as React.CSSProperties}>{store.name}</h1>
           {store.description && <p className="tagline">{store.description}</p>}
@@ -118,7 +121,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
               <ul className="menu">
                 {category.products.map((product, index) => (
                   <li key={product.id} className={index === 0 && category === store.categories[0] ? "dish feature" : "dish"} data-sold-out={!product.available || undefined}>
-                    <ProductArt name={product.name} category={category.name} />
+                    <ProductArt name={product.name} category={category.name} image={product.image} />
                     <div className="dish-text">
                       <h3>{product.name}</h3>
                       <p>{product.description}</p>

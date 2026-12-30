@@ -2,7 +2,9 @@ import { useState } from "react";
 import { Form, Link, redirect } from "react-router";
 import { PageHero } from "../components/PageHero";
 import { StoreArt } from "../components/StoreArt";
+import { cloudflareContext } from "../lib/context";
 import { FormError, slugify, text } from "../lib/forms";
+import { imageUrl } from "../lib/images";
 import { check, dbContext, formAction, requireUserMiddleware, userContext } from "../lib/panel.server";
 import type { Route } from "./+types/panel-home";
 
@@ -13,11 +15,11 @@ export async function loader({ context }: Route.LoaderArgs) {
   const user = context.get(userContext);
   const { data: isAdmin } = await db.rpc("is_platform_admin");
   const query = isAdmin
-    ? db.from("stores").select("slug,name,status")
-    : db.from("stores").select("slug,name,status,store_members!inner(user_id)").eq("store_members.user_id", user.id);
+    ? db.from("stores").select("slug,name,status,logo_path,cover_path")
+    : db.from("stores").select("slug,name,status,logo_path,cover_path,store_members!inner(user_id)").eq("store_members.user_id", user.id);
   const { data: stores, error } = await query.order("name");
   if (error) throw error;
-  return { stores };
+  return { stores, base: context.get(cloudflareContext).env.SUPABASE_URL };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -50,7 +52,9 @@ export default function PanelHome({ loaderData, actionData }: Route.ComponentPro
         <ul className="store-cards">
           {loaderData.stores.map((s) => (
             <li key={s.slug}>
-              <StoreArt seed={s.slug} cols={6} rows={3} className="thumb" />
+              {s.cover_path || s.logo_path
+                ? <img className="thumb" src={imageUrl(loaderData.base, s.cover_path ?? s.logo_path) ?? ""} alt="" />
+                : <StoreArt seed={s.slug} cols={6} rows={3} className="thumb" />}
               <Link to={`/painel/${s.slug}`} className="cover">{s.name}</Link>
               <span className={s.status === "approved" ? "status" : "status closed"}>{s.status === "approved" ? "no ar" : "ainda não publicada"}</span>
             </li>

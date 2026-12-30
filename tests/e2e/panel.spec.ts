@@ -31,6 +31,14 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   const link = `/loja/${panelUrl.split("/").pop()}`;
   expect((await request.get(link)).status()).toBe(404); // rascunho não é público
 
+  // Logo e capa da loja, enviados pelo painel.
+  const picture = { name: "foto.png", mimeType: "image/png", buffer: await page.screenshot() };
+  for (const [field, button] of [["Logo da loja", "Salvar logo"], ["Capa (fundo do topo)", "Salvar capa"]] as const) {
+    await page.getByLabel(field).setInputFiles(picture);
+    await page.getByRole("button", { name: button }).click();
+    await expect(page.getByRole("button", { name: button.replace("Salvar", "Remover") })).toBeVisible();
+  }
+
   await page.getByLabel("Nova categoria").fill("Marmitas");
   await page.getByRole("button", { name: "Criar categoria" }).click();
   await page.getByLabel("Nome do produto").fill("Marmita do dia");
@@ -38,6 +46,9 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await page.getByRole("button", { name: "Adicionar produto" }).click();
   await expect(page.getByRole("alert")).toContainText("49,90");
   await page.getByLabel("Preço", { exact: true }).fill("0");
+  await page.getByLabel("Foto do produto (opcional)").setInputFiles(picture);
+  await page.getByLabel("Adicional 1").fill("Ovo frito");
+  await page.getByLabel("Valor 1").fill("3,00");
   await page.getByRole("button", { name: "Adicionar produto" }).click();
   await accessible(page);
 
@@ -72,19 +83,30 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await expect(page.getByText("Até 2 km: R$ 5,00")).toBeVisible();
 
   await customer.reload();
+  for (const image of [customer.getByAltText(/^Logo de/), customer.locator("img.mural"), customer.locator("img.art-photo")]) {
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  }
   await customer.getByRole("button", { name: "Escolher Marmita do dia" }).click();
   await customer.getByLabel("Média").check();
+  await customer.getByLabel(/Ovo frito/).check();
+  await customer.screenshot({ path: '/tmp/claude-0/s/683696108750/scratchpad/i-escolha.png' });
+  await customer.getByRole('button', { name: 'Voltar' }).click();
+  await customer.screenshot({ path: '/tmp/claude-0/s/683696108750/scratchpad/i-loja.png' });
+  await customer.getByRole('button', { name: 'Escolher Marmita do dia' }).click();
+  await customer.getByLabel('Média').check();
+  await customer.getByLabel(/Ovo frito/).check();
   await customer.getByRole("button", { name: /^Adicionar/ }).click();
   await customer.getByLabel("Endereço").fill("Rua das Flores, 10, Centro");
   await customer.getByLabel("Seu nome").fill("Cliente Teste");
   await customer.getByLabel("Telefone com DDD").fill(`11 9${String(Date.now()).slice(-8)}`);
   await accessible(customer);
   await customer.getByRole("button", { name: "Enviar pedido" }).click();
-  await expect(customer.getByRole("status").filter({ hasText: "enviado" })).toContainText("27,50");
+  await expect(customer.getByRole("status").filter({ hasText: "enviado" })).toContainText("30,50");
   await expect(customer.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", /wa\.me\/5511999990000\?text=/);
 
   await page.getByRole("link", { name: "Ver pedidos" }).click();
-  await expect(page.getByText("1x Marmita do dia (Média)")).toBeVisible();
+  await expect(page.getByText("1x Marmita do dia (Média, Ovo frito)")).toBeVisible();
   await accessible(page);
   await page.getByRole("button", { name: "Aceitar" }).click();
   await expect(page.getByRole("heading", { name: /: Aceito$/ })).toBeVisible();

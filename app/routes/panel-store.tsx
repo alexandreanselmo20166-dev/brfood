@@ -2,6 +2,13 @@ import { useState } from "react";
 import { Form, Link } from "react-router";
 import { PageHero } from "../components/PageHero";
 import { ProductArt } from "../components/ProductArt";
+import { ExtraFields } from "../components/ExtraFields";
+import { ImageInput } from "../components/ImageInput";
+import { cloudflareContext } from "../lib/context";
+import { readExtras } from "../lib/extras";
+import { addExtras } from "../lib/extras.server";
+import { imageUrl } from "../lib/images";
+import { readImage, removeImage, saveImage } from "../lib/images.server";
 import { formatBRL } from "../lib/demo-stores";
 import { FormError, integer, money, moneyInput, text } from "../lib/forms";
 import { check, dbContext, formAction, loadStore, requireUserMiddleware, userContext } from "../lib/panel.server";
@@ -15,12 +22,12 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const { store, isMember, isAdmin } = await loadStore(db, context.get(userContext).id, params.slug);
   const [fees, categories] = await Promise.all([
     db.from("delivery_fee_tiers").select("max_distance_m,fee_cents").eq("store_id", store.id).order("max_distance_m"),
-    db.from("menu_categories").select("id,name,products(id,name,price_cents,available,position)")
+    db.from("menu_categories").select("id,name,products(id,name,price_cents,available,position,image_path)")
       .eq("store_id", store.id).order("position").order("name"),
   ]);
   if (fees.error) throw fees.error;
   if (categories.error) throw categories.error;
-  return { store, isMember, isAdmin, fees: fees.data, categories: categories.data };
+  return { base: context.get(cloudflareContext).env.SUPABASE_URL, store, isMember, isAdmin, fees: fees.data, categories: categories.data };
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {
@@ -61,11 +68,38 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         if (count) throw new FormError("Apague ou mova os produtos antes de excluir a categoria.");
         return check(await db.from("menu_categories").delete().eq("id", id).eq("store_id", store_id).select("id"));
       }
-      case "produto":
-        return check(await db.from("products").insert({
+      case "produto": {
+        // Valida tudo antes de gravar, para não deixar produto pela metade.
+        const product = {
           store_id, category_id: text(form, "categoria", "Categoria", 36), name: text(form, "nome", "Produto", 100),
           description: text(form, "descricao", "Descrição", 500, false), price_cents: money(form, "preco", "Preço"),
-        }).select("id"));
+        };
+        const extras = readExtras(form);
+        const photo = await readImage(form, "foto");
+        const image_path = photo && (await saveImage(db, store_id, photo));
+        const created = await db.from("products").insert({ ...product, image_path }).select("id").single();
+        if (created.error) await removeImage(db, image_path);
+        check(created);
+        if (created.data) await addExtras(db, store_id, created.data.id, extras);
+        return;
+      }
+      case "logo":
+      case "capa": {
+        const column = intent === "logo" ? "logo_path" : "cover_path";
+        const image = await readImage(form, "imagem");
+        if (!image) throw new FormError("Escolha uma imagem.");
+        const path = await saveImage(db, store_id, image);
+        const saved = await db.from("stores").update(intent === "logo" ? { logo_path: path } : { cover_path: path }).eq("id", store_id).select("id");
+        if (saved.error || saved.data.length === 0) await removeImage(db, path);
+        check(saved);
+        return removeImage(db, store[column]);
+      }
+      case "remover-logo":
+      case "remover-capa": {
+        const column = intent === "remover-logo" ? "logo_path" : "cover_path";
+        check(await db.from("stores").update(intent === "remover-logo" ? { logo_path: null } : { cover_path: null }).eq("id", store_id).select("id"));
+        return removeImage(db, store[column]);
+      }
       case "disponivel":
         return check(await db.from("products").update({ available: form.get("valor") === "sim" })
           .eq("id", id).eq("store_id", store_id).select("id"));
@@ -83,7 +117,9 @@ const SWATCHES = [
 ] as const;
 
 export default function PanelStore({ loaderData, actionData }: Route.ComponentProps) {
-  const { store, isMember, isAdmin, fees, categories } = loaderData;
+  const { base, store, isMember, isAdmin, fees, categories } = loaderData;
+  const logo = imageUrl(base, store.logo_path);
+  const cover = imageUrl(base, store.cover_path);
   const [copied, setCopied] = useState(false);
   // A cor muda na tela na hora; só é gravada ao salvar os dados.
   const [color, setColor] = useState(store.theme_color ?? "#1b3fb5");
@@ -100,7 +136,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
 
   return (
     <div style={{ "--store": color, "--on-store": textOn(color) } as React.CSSProperties}>
-      <PageHero seed={store.slug} title={store.name}>
+      <PageHero seed={store.slug} title={store.name} cover={cover}>
         <span className={published ? "status" : "status closed"}>{published ? "no ar" : "ainda não publicada"}</span>
         <p><Link className="hero-button" to="pedidos" relative="path">Ver pedidos</Link></p>
       </PageHero>
@@ -108,6 +144,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
       {isMember && (
         <nav className="cats" aria-label="Partes do cadastro">
           <ul className="wrap">
+            <li><a href="#aparencia">Imagens</a></li>
             <li><a href="#cardapio">Cardápio</a></li>
             <li><a href="#entrega">Entrega</a></li>
             <li><a href="#dados">Dados da loja</a></li>
@@ -153,6 +190,24 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
           {actionData && !actionData.error && <p className="saved toast" role="status">Salvo</p>}
           {!isMember ? <p>Só a equipe da loja altera os dados e o cardápio.</p> : (
             <>
+          <section className="block" id="aparencia">
+            <h2>Imagens da loja</h2>
+            <p className="note">Sem imagem, a página usa os azulejos.</p>
+            {([["logo", "Logo da loja", logo, 600], ["capa", "Capa (fundo do topo)", cover, 1600]] as const).map(([intent, label, current, maxSide]) => (
+              <div key={intent} className="shelf">
+                <Form method="post" encType="multipart/form-data" className="form" preventScrollReset key={current}>
+                  <ImageInput name="imagem" label={label} current={current} maxSide={maxSide} required />
+                  <button className="solid" name="intent" value={intent}>Salvar {intent}</button>
+                </Form>
+                {current && (
+                  <Form method="post" preventScrollReset>
+                    <button className="ghost" name="intent" value={`remover-${intent}`}>Remover {intent}</button>
+                  </Form>
+                )}
+              </div>
+            ))}
+          </section>
+
           <section className="block" id="cardapio">
             <h2>Cardápio</h2>
             {categories.length === 0 && <p>Para cadastrar um produto, crie primeiro uma categoria, como “Lanches” ou “Bebidas”.</p>}
@@ -162,7 +217,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
                 <ul className="rows products">
                   {[...category.products].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name)).map((p) => (
                     <li key={p.id} data-sold-out={!p.available || undefined}>
-                      <ProductArt name={p.name} category={category.name} />
+                      <ProductArt name={p.name} category={category.name} image={imageUrl(base, p.image_path)} />
                       <Link to={`produto/${p.id}`} relative="path" className="cover">{p.name}</Link>
                       <span>{p.price_cents > 0 ? formatBRL(p.price_cents) : "preço nas opções"}</span>
                       <Form method="post" preventScrollReset>
@@ -177,12 +232,14 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
                 </ul>
                 <details open={category.products.length === 0 || undefined}>
                   <summary className="solid">+ Adicionar produto em {category.name}</summary>
-                  <Form method="post" className="form" preventScrollReset key={category.products.length}>
+                  <Form method="post" encType="multipart/form-data" className="form" preventScrollReset key={category.products.length}>
                     <input type="hidden" name="categoria" value={category.id} />
                     <label>Nome do produto<input name="nome" required maxLength={100} /></label>
                     <label>Descrição<input name="descricao" maxLength={500} /></label>
                     <label>Preço<input name="preco" required inputMode="decimal" placeholder="0,00" /></label>
                     <p className="note">Se o preço depende do tamanho ou do sabor, coloque 0 e crie as opções depois.</p>
+                    <ImageInput name="foto" label="Foto do produto (opcional)" maxSide={1200} />
+                    <ExtraFields />
                     <button className="solid" name="intent" value="produto">Adicionar produto</button>
                   </Form>
                 </details>

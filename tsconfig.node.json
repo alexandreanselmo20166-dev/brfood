@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.base.json",
-  "include": ["*.config.ts", "tests/**/*.ts", "app/lib/health.ts", "app/lib/security-headers.ts", "app/lib/robots.ts", "app/lib/demo-stores.ts", "app/lib/theme.ts", "app/lib/store.ts", "app/lib/cart.ts", "app/lib/demo-menu.ts", "app/lib/forms.ts", "app/lib/order.ts", "app/lib/place-order.server.ts", "app/lib/dish.ts", "app/types/database.ts"],
+  "include": ["*.config.ts", "tests/**/*.ts", "app/lib/health.ts", "app/lib/security-headers.ts", "app/lib/robots.ts", "app/lib/demo-stores.ts", "app/lib/theme.ts", "app/lib/store.ts", "app/lib/cart.ts", "app/lib/demo-menu.ts", "app/lib/forms.ts", "app/lib/order.ts", "app/lib/place-order.server.ts", "app/lib/dish.ts", "app/lib/images.ts", "app/lib/images.server.ts", "app/lib/extras.ts", "app/types/database.ts"],
   "compilerOptions": { "lib": ["ES2023", "DOM"], "types": ["node"], "paths": { "~/*": ["./app/*"] } }
 }

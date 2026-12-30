@@ -17,7 +17,7 @@ export function ProductDialog({ product, category, onClose, onAdd }: Props) {
   return (
     <dialog ref={ref} className="sheet" onClose={onClose} aria-labelledby="produto">
       <div className="sheet-art">
-        <ProductArt name={product.name} category={category} />
+        <ProductArt name={product.name} category={category} image={product.image} />
       </div>
       <div className="sheet-body">
       <h2 id="produto">{product.name}</h2>
