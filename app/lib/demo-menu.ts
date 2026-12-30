@@ -1,0 +1,30 @@
+import type { OptionGroup, StoreView } from "./store";
+
+const extras: OptionGroup = {
+  id: "extras", name: "Adicionais", min: 0, max: 2,
+  options: [{ id: "queijo", name: "Queijo extra", priceCents: 500 }, { id: "molho", name: "Molho da casa", priceCents: 200 }],
+};
+const size: OptionGroup = {
+  id: "tamanho", name: "Tamanho", min: 1, max: 1,
+  options: [{ id: "media", name: "Média", priceCents: 0 }, { id: "grande", name: "Grande", priceCents: 1200 }],
+};
+const item = (id: string, name: string, description: string, priceCents: number, groups: OptionGroup[] = [], available = true) =>
+  ({ id, name, description, priceCents, groups, available });
+
+/** Loja fictícia em /loja/demonstracao, para mostrar o produto a quem vai contratar. */
+export const DEMO_STORE: StoreView = {
+  slug: "demonstracao", name: "Forno Exemplo", description: "Pizzaria de demonstração", color: "#8a2b12",
+  paused: false, minOrderCents: 3000, prepMinutes: 40,
+  fees: [{ maxMeters: 2000, cents: 500 }, { maxMeters: 5000, cents: 900 }],
+  categories: [
+    { id: "pizzas", name: "Pizzas", products: [
+      item("margherita", "Margherita", "Molho, mozarela e manjericão", 4900, [size, extras]),
+      item("calabresa", "Calabresa", "Calabresa e cebola", 5200, [size, extras]),
+      item("portuguesa", "Portuguesa", "Presunto, ovo, ervilha e cebola", 5600, [size], false),
+    ] },
+    { id: "bebidas", name: "Bebidas", products: [
+      item("suco", "Suco de laranja", "500 ml", 1200),
+      item("agua", "Água sem gás", "500 ml", 500),
+    ] },
+  ],
+};

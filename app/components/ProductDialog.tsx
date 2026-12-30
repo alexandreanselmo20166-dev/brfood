@@ -1,0 +1,63 @@
+import { useEffect, useRef, useState } from "react";
+import { selectionError } from "../lib/cart";
+import { formatBRL } from "../lib/demo-stores";
+import type { Product } from "../lib/store";
+
+type Props = { product: Product; onClose: () => void; onAdd: (optionIds: string[]) => void };
+
+export function ProductDialog({ product, onClose, onAdd }: Props) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => ref.current?.showModal(), []);
+
+  const all = product.groups.flatMap((g) => g.options);
+  const total = product.priceCents + all.filter((o) => chosen.includes(o.id)).reduce((s, o) => s + o.priceCents, 0);
+
+  return (
+    <dialog ref={ref} className="sheet" onClose={onClose} aria-labelledby="produto">
+      <h2 id="produto">{product.name}</h2>
+      <p>{product.description}</p>
+      {product.groups.map((group) => (
+        <fieldset key={group.id}>
+          <legend>
+            {group.name} <small>{group.min > 0 ? "obrigatório" : `até ${group.max}`}</small>
+          </legend>
+          {group.options.map((option) => (
+            <label key={option.id} className="choice">
+              <input
+                type={group.min === 1 && group.max === 1 ? "radio" : "checkbox"}
+                name={group.id}
+                checked={chosen.includes(option.id)}
+                onChange={(event) => {
+                  setError(null);
+                  const siblings = group.max === 1 ? group.options.map((o) => o.id) : [option.id];
+                  const rest = chosen.filter((id) => !siblings.includes(id));
+                  setChosen(event.target.checked ? [...rest, option.id] : rest);
+                }}
+              />
+              <span>{option.name}</span>
+              {option.priceCents > 0 && <span>+ {formatBRL(option.priceCents)}</span>}
+            </label>
+          ))}
+        </fieldset>
+      ))}
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="actions">
+        <button type="button" className="ghost" onClick={() => ref.current?.close()}>Voltar</button>
+        <button
+          type="button"
+          className="solid"
+          onClick={() => {
+            const problem = selectionError(product, chosen);
+            if (problem) return setError(problem);
+            onAdd(chosen);
+            ref.current?.close();
+          }}
+        >
+          Adicionar {formatBRL(total)}
+        </button>
+      </div>
+    </dialog>
+  );
+}

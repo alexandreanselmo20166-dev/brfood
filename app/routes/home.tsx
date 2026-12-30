@@ -83,6 +83,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
             </ul>
           )}
         </section>
+        <p><Link to="/loja/demonstracao">Ver uma loja de exemplo</Link></p>
         <p className="note">Protótipo: endereço, pedido, lojas e valores são de demonstração.</p>
       </main>
 
