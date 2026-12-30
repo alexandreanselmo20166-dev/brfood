@@ -6,6 +6,7 @@
     "node": ">=22.22.0"
   },
   "scripts": {
+    "postinstall": "node scripts/workers-builds.mjs",
     "dev": "react-router dev",
     "build": "react-router build",
     "preview": "vite preview",
