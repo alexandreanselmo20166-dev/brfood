@@ -1,12 +1,19 @@
 import type { OptionGroup, StoreView } from "./store";
 
 const extras: OptionGroup = {
-  id: "extras", name: "Adicionais", min: 0, max: 2,
+  id: "extras", name: "Adicionais", min: 0, max: 2, rule: "sum",
   options: [{ id: "queijo", name: "Queijo extra", priceCents: 500 }, { id: "molho", name: "Molho da casa", priceCents: 200 }],
 };
 const size: OptionGroup = {
-  id: "tamanho", name: "Tamanho", min: 1, max: 1,
+  id: "tamanho", name: "Tamanho", min: 1, max: 1, rule: "sum",
   options: [{ id: "media", name: "Média", priceCents: 0 }, { id: "grande", name: "Grande", priceCents: 1200 }],
+};
+const flavors: OptionGroup = {
+  id: "sabores", name: "Sabores", min: 1, max: 2, rule: "max",
+  options: [
+    { id: "s-mussarela", name: "Mussarela", priceCents: 4500 },
+    { id: "s-frango", name: "Frango com catupiry", priceCents: 5400 },
+  ],
 };
 const item = (id: string, name: string, description: string, priceCents: number, groups: OptionGroup[] = [], available = true) =>
   ({ id, name, description, priceCents, groups, available });
@@ -18,6 +25,7 @@ export const DEMO_STORE: StoreView = {
   fees: [{ maxMeters: 2000, cents: 500 }, { maxMeters: 5000, cents: 900 }],
   categories: [
     { id: "pizzas", name: "Pizzas", products: [
+      item("meio-a-meio", "Pizza meio a meio", "Escolha até dois sabores", 0, [flavors]),
       item("margherita", "Margherita", "Molho, mozarela e manjericão", 4900, [size, extras]),
       item("calabresa", "Calabresa", "Calabresa e cebola", 5200, [size, extras]),
       item("portuguesa", "Portuguesa", "Presunto, ovo, ervilha e cebola", 5600, [size], false),

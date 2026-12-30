@@ -1,6 +1,7 @@
 /** Leitura da loja e do cardápio pela API pública (a RLS decide o que aparece). */
 export type Option = { id: string; name: string; priceCents: number };
-export type OptionGroup = { id: string; name: string; min: number; max: number; options: Option[] };
+export type PriceRule = "sum" | "max" | "avg";
+export type OptionGroup = { id: string; name: string; min: number; max: number; rule: PriceRule; options: Option[] };
 export type Product = { id: string; name: string; description: string; priceCents: number; available: boolean; groups: OptionGroup[] };
 export type StoreView = {
   slug: string; name: string; description: string; color: string | null; paused: boolean;
@@ -12,7 +13,7 @@ const SELECT =
   "slug,name,description,theme_color,is_paused,min_order_cents,prep_time_minutes," +
   "delivery_fee_tiers(max_distance_m,fee_cents)," +
   "menu_categories(id,name,position,active,products(id,name,description,price_cents,available,position," +
-  "option_groups(id,name,min_select,max_select,position,options(id,name,price_cents,available,position))))";
+  "option_groups(id,name,min_select,max_select,price_rule,position,options(id,name,price_cents,available,position))))";
 
 type Positioned = { position: number };
 type Row = {
@@ -24,7 +25,7 @@ type Row = {
     products: (Positioned & {
       id: string; name: string; description: string; price_cents: number; available: boolean;
       option_groups: (Positioned & {
-        id: string; name: string; min_select: number; max_select: number;
+        id: string; name: string; min_select: number; max_select: number; price_rule: PriceRule;
         options: (Positioned & { id: string; name: string; price_cents: number; available: boolean })[];
       })[];
     })[];
@@ -46,7 +47,7 @@ export function toStoreView(row: Row): StoreView {
         products: byPosition(c.products).map((p) => ({
           id: p.id, name: p.name, description: p.description, priceCents: p.price_cents, available: p.available,
           groups: byPosition(p.option_groups).map((g) => ({
-            id: g.id, name: g.name, min: g.min_select, max: g.max_select,
+            id: g.id, name: g.name, min: g.min_select, max: g.max_select, rule: g.price_rule,
             options: byPosition(g.options.filter((o) => o.available)).map((o) => ({ id: o.id, name: o.name, priceCents: o.price_cents })),
           })),
         })),

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { data, isRouteErrorResponse } from "react-router";
 import { ProductDialog } from "../components/ProductDialog";
 import { ThemeToggle } from "../components/ThemeToggle";
-import { addItem, cartLines, parseCart, type CartItem } from "../lib/cart";
+import { addItem, cartLines, parseCart, startingPrice, type CartItem } from "../lib/cart";
 import { cloudflareContext } from "../lib/context";
 import { DEMO_STORE } from "../lib/demo-menu";
 import { formatBRL } from "../lib/demo-stores";
@@ -85,7 +85,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
                   <div>
                     <h3>{product.name}</h3>
                     <p>{product.description}</p>
-                    <strong>{formatBRL(product.priceCents)}</strong>
+                    <strong>{startingPrice(product) > product.priceCents && "a partir de "}{formatBRL(startingPrice(product))}</strong>
                   </div>
                   <button
                     type="button"

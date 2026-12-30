@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { selectionError } from "../lib/cart";
+import { selectionError, unitPrice } from "../lib/cart";
 import { formatBRL } from "../lib/demo-stores";
 import type { Product } from "../lib/store";
 
@@ -11,8 +11,7 @@ export function ProductDialog({ product, onClose, onAdd }: Props) {
   const [error, setError] = useState<string | null>(null);
   useEffect(() => ref.current?.showModal(), []);
 
-  const all = product.groups.flatMap((g) => g.options);
-  const total = product.priceCents + all.filter((o) => chosen.includes(o.id)).reduce((s, o) => s + o.priceCents, 0);
+  const total = unitPrice(product, chosen);
 
   return (
     <dialog ref={ref} className="sheet" onClose={onClose} aria-labelledby="produto">
@@ -21,7 +20,9 @@ export function ProductDialog({ product, onClose, onAdd }: Props) {
       {product.groups.map((group) => (
         <fieldset key={group.id}>
           <legend>
-            {group.name} <small>{group.min > 0 ? "obrigatório" : `até ${group.max}`}</small>
+            {group.name} <small>{group.min > 0 ? "obrigatório" : `até ${group.max}`}
+              {group.max > 1 && group.rule === "max" && ", vale o mais caro"}
+              {group.max > 1 && group.rule === "avg" && ", vale a média"}</small>
           </legend>
           {group.options.map((option) => (
             <label key={option.id} className="choice">
@@ -37,7 +38,7 @@ export function ProductDialog({ product, onClose, onAdd }: Props) {
                 }}
               />
               <span>{option.name}</span>
-              {option.priceCents > 0 && <span>+ {formatBRL(option.priceCents)}</span>}
+              {option.priceCents > 0 && <span>{group.rule === "sum" && "+ "}{formatBRL(option.priceCents)}</span>}
             </label>
           ))}
         </fieldset>

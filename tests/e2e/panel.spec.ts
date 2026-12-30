@@ -1,0 +1,76 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+// Precisa do Supabase local: rode "npm run test:e2e:painel".
+const email = process.env.PANEL_EMAIL ?? "";
+const password = process.env.PANEL_PASSWORD ?? "";
+test.skip(!email, "sem Supabase local");
+
+async function accessible(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  expect(violations).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+}
+
+test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ page, browser, request }) => {
+  await page.goto("/painel");
+  await expect(page).toHaveURL(/\/entrar$/);
+  await accessible(page);
+  await page.getByLabel("E-mail").fill(email);
+  await page.getByLabel("Senha").fill("errada-123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("alert")).toContainText("não conferem");
+  await page.getByLabel("Senha").fill(password);
+  await page.getByRole("button", { name: "Entrar" }).click();
+
+  const name = `Marmitaria Teste ${Date.now()}`;
+  await page.getByLabel("Nome da loja").fill(name);
+  await page.getByRole("button", { name: "Criar loja" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+  const panelUrl = page.url();
+  const link = `/loja/${panelUrl.split("/").pop()}`;
+  expect((await request.get(link)).status()).toBe(404); // rascunho não é público
+
+  await page.getByLabel("Nova categoria").fill("Marmitas");
+  await page.getByRole("button", { name: "Criar categoria" }).click();
+  await page.getByText("Novo produto em Marmitas").click();
+  await page.getByLabel("Nome do produto").fill("Marmita do dia");
+  await page.getByLabel("Preço", { exact: true }).fill("abc");
+  await page.getByRole("button", { name: "Adicionar produto" }).click();
+  await expect(page.getByRole("alert")).toContainText("49,90");
+  await page.getByLabel("Preço", { exact: true }).fill("0");
+  await page.getByRole("button", { name: "Adicionar produto" }).click();
+  await accessible(page);
+
+  await page.getByRole("link", { name: "Marmita do dia" }).click();
+  await page.getByLabel("Nome do grupo").fill("Tamanho");
+  await page.getByLabel("Mínimo de escolhas").fill("1");
+  await page.getByRole("button", { name: "Criar grupo" }).click();
+  await page.getByLabel("Nova opção em Tamanho").fill("Média");
+  await page.getByLabel("Preço em Tamanho").fill("22,50");
+  await page.getByRole("button", { name: "Adicionar opção em Tamanho" }).click();
+  await expect(page.getByText("Média: R$ 22,50")).toBeVisible();
+  await expect(page.getByLabel("Nova opção em Tamanho")).toHaveValue("");
+  await accessible(page);
+
+  await page.goto(panelUrl);
+  await page.getByRole("button", { name: "Publicar loja" }).click();
+  await expect(page.getByRole("button", { name: "Copiar link" })).toBeVisible();
+
+  const customer = await browser.newPage();
+  await customer.goto(link);
+  await expect(customer.getByText("a partir de R$ 22,50")).toBeVisible();
+
+  await page.getByRole("button", { name: "Marcar como esgotado: Marmita do dia" }).click();
+  await expect(page.getByRole("button", { name: "Voltar a vender: Marmita do dia" })).toBeVisible();
+  await customer.reload();
+  await expect(customer.getByRole("button", { name: "Escolher Marmita do dia" })).toBeDisabled();
+
+  // Formulário vindo de outro site é recusado.
+  const forged = await page.request.post(panelUrl, { form: { intent: "publicar" }, headers: { Origin: "https://outro.example" } });
+  expect(forged.status()).toBeGreaterThanOrEqual(400);
+
+  await page.goto("/painel");
+  await page.getByRole("button", { name: "Sair" }).click();
+  await expect(page).toHaveURL(/\/entrar$/);
+});

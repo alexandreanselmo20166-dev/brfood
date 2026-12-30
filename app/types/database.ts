@@ -173,14 +173,14 @@ isOneToOne: false
                   ]
                 },"option_groups": {
                   Row: {
-                    "id": string,"max_select": number,"min_select": number,"name": string,"position": number,"product_id": string,"store_id": string
+                    "id": string,"max_select": number,"min_select": number,"name": string,"position": number,"price_rule": string,"product_id": string,"store_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: string,"max_select"?: number,"min_select"?: number,"name": string,"position"?: number,"product_id": string,"store_id": string
+                    "id"?: string,"max_select"?: number,"min_select"?: number,"name": string,"position"?: number,"price_rule"?: string,"product_id": string,"store_id": string
                   }
                   Update: {
-                    "id"?: string,"max_select"?: number,"min_select"?: number,"name"?: string,"position"?: number,"product_id"?: string,"store_id"?: string
+                    "id"?: string,"max_select"?: number,"min_select"?: number,"name"?: string,"position"?: number,"price_rule"?: string,"product_id"?: string,"store_id"?: string
                   }
                   Relationships: [
                     {
@@ -483,7 +483,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "review_store":
+            "is_platform_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"review_store":
 { Args: { "p_commission_bps"?: number,"p_reason"?: string,"p_status": Database["public"]['Enums']["store_status"],"p_store": string }; Returns: undefined
                            },
 "stores_nearby":
