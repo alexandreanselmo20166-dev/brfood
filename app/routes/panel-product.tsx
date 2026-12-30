@@ -1,11 +1,11 @@
 import { Form, Link, redirect } from "react-router";
 import { PageHero } from "../components/PageHero";
 import { ProductArt } from "../components/ProductArt";
-import { ExtraFields } from "../components/ExtraFields";
+import { ExtraFields, SizeFields } from "../components/ExtraFields";
 import { ImageInput } from "../components/ImageInput";
 import { cloudflareContext } from "../lib/context";
-import { readExtras } from "../lib/extras";
-import { addExtras } from "../lib/extras.server";
+import { readExtras, readSizes } from "../lib/extras";
+import { addExtras, addSizes, removeOption } from "../lib/extras.server";
 import { imageUrl } from "../lib/images";
 import { readImage, removeImage, saveImage } from "../lib/images.server";
 import { formatBRL } from "../lib/demo-stores";
@@ -93,16 +93,49 @@ export async function action({ request, params, context }: Route.ActionArgs) {
           store_id, group_id: id, name: text(form, "nome", "Opção", 60), price_cents: money(form, "preco", "Preço da opção"),
         }).select("id"));
       case "apagar-opcao":
-        return check(await db.from("options").delete().eq("id", id).eq("store_id", store_id).select("id"));
+        return removeOption(db, store_id, id);
+      case "preco-opcao": {
+        const cents = money(form, "preco", "Valor");
+        if (cents === 0 && form.get("tamanho") === "sim") throw new FormError("Cada tamanho precisa de um valor maior que zero.");
+        return check(await db.from("options").update({ price_cents: cents }).eq("id", id).eq("store_id", store_id).select("id"));
+      }
+      case "tamanhos": {
+        const sizes = readSizes(form);
+        if (sizes.length === 0) throw new FormError("Escreva o nome e o valor do tamanho.");
+        return addSizes(db, store_id, product_id, sizes);
+      }
       default:
         throw new FormError("Ação desconhecida.");
     }
   });
 }
 
+/** Opções com valor editável na própria linha. */
+function PriceList({ options, size = false }: { options: { id: string; name: string; price_cents: number; position: number }[]; size?: boolean }) {
+  return (
+    <ul className="rows prices">
+      {[...options].sort((a, b) => a.price_cents - b.price_cents).map((o) => (
+        <li key={`${o.id}-${o.price_cents}`}>
+          <Form method="post" preventScrollReset>
+            <input type="hidden" name="id" value={o.id} />
+            {size && <input type="hidden" name="tamanho" value="sim" />}
+            <label>{o.name}<input name="preco" inputMode="decimal" required defaultValue={moneyInput(o.price_cents)} /></label>
+            <button className="ghost" name="intent" value="preco-opcao" aria-label={`Salvar valor: ${o.name}`}>Salvar</button>
+            <button className="ghost" name="intent" value="apagar-opcao" aria-label={`Excluir ${o.name}`}>Excluir</button>
+          </Form>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function PanelProduct({ loaderData, actionData }: Route.ComponentProps) {
   const { slug, product, image } = loaderData;
   const optionCount = product.option_groups.reduce((n, g) => n + g.options.length, 0);
+  const sizes = product.option_groups.find((g) => g.name === "Tamanho" && g.price_rule === "sum");
+  const extras = product.option_groups.find((g) => g.name === "Adicionais" && g.price_rule === "sum");
+  const others = product.option_groups.filter((g) => g !== sizes && g !== extras).sort((a, b) => a.position - b.position);
+
   return (
     <>
       <PageHero seed={product.name} title={product.name}>
@@ -124,21 +157,37 @@ export default function PanelProduct({ loaderData, actionData }: Route.Component
       </div>
       <div className="stack">
       {actionData?.error && <p className="error toast" role="alert">{actionData.error}</p>}
+      {actionData && !actionData.error && <p className="saved toast" role="status">Salvo</p>}
       <Form method="post" className="form block" key={product.id}>
         <label>Nome<input name="nome" required maxLength={100} defaultValue={product.name} /></label>
         <label>Descrição<input name="descricao" maxLength={500} defaultValue={product.description} /></label>
-        <label>Preço<input name="preco" inputMode="decimal" defaultValue={moneyInput(product.price_cents)} /></label>
+        {sizes && product.price_cents === 0
+          ? <><input type="hidden" name="preco" value={moneyInput(product.price_cents)} /><p className="note">O preço deste produto é definido por tamanho, logo abaixo.</p></>
+          : <label>Preço<input name="preco" inputMode="decimal" defaultValue={moneyInput(product.price_cents)} /></label>}
         <button className="solid" name="intent" value="produto">Salvar produto</button>
       </Form>
 
+      <section className="block">
+        <h2>Tamanhos</h2>
+        {sizes && <PriceList options={sizes.options} size />}
+        <Form method="post" className="form" preventScrollReset key={`tamanhos-${optionCount}`}>
+          <SizeFields legend={sizes ? "Novos tamanhos" : "Criar tamanhos"} />
+          <button className="solid" name="intent" value="tamanhos">Salvar tamanhos</button>
+        </Form>
+      </section>
+
       <Form method="post" className="form block" preventScrollReset key={`adicionais-${optionCount}`}>
+        <h2>Adicionais</h2>
+        {extras && <p className="note">Já cadastrados: altere o valor ou exclua abaixo.</p>}
         <ExtraFields />
         <button className="solid" name="intent" value="adicionais">Salvar adicionais</button>
       </Form>
 
-      <h2>Escolhas do cliente</h2>
-      <p className="note">Use para tamanho, sabores, adicionais, ponto da carne ou acompanhamentos.</p>
-      {[...product.option_groups].sort((a, b) => a.position - b.position).map((group) => (
+      {extras && <section className="block"><h3>Valores dos adicionais</h3><PriceList options={extras.options} /></section>}
+
+      <h2>Outras escolhas do cliente</h2>
+      <p className="note">Use para sabores, ponto da carne ou acompanhamentos.</p>
+      {others.map((group) => (
         <section key={group.id} className="block">
           <h3>{group.name}</h3>
           <p className="note">De {group.min_select} a {group.max_select}, {RULES[group.price_rule as keyof typeof RULES]}.</p>
@@ -168,7 +217,7 @@ export default function PanelProduct({ loaderData, actionData }: Route.Component
 
       <Form method="post" className="form block" preventScrollReset key={product.option_groups.length}>
         <h3>Novo grupo</h3>
-        <label>Nome do grupo<input name="nome" required maxLength={60} placeholder="Tamanho, sabores, adicionais" /></label>
+        <label>Nome do grupo<input name="nome" required maxLength={60} placeholder="Sabores, ponto da carne, acompanhamento" /></label>
         <label>Mínimo de escolhas<input name="min" inputMode="numeric" defaultValue="0" /></label>
         <label>Máximo de escolhas<input name="max" inputMode="numeric" defaultValue="1" /></label>
         <label>Como cobrar

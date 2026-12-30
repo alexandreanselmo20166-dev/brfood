@@ -1,4 +1,4 @@
-import { readExtras } from "../../app/lib/extras";
+import { readExtras, readSizes } from "../../app/lib/extras";
 import { imageType } from "../../app/lib/images.server";
 import { describe, expect, it } from "vitest";
 import { cartLines, findProduct, startingPrice } from "../../app/lib/cart";
@@ -38,5 +38,15 @@ describe("adicionais e imagens", () => {
   it("reconhece a imagem pelo conteúdo", () => {
     expect(imageType(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))?.ext).toBe("jpg");
     expect(imageType(new TextEncoder().encode("<svg onload=alert(1)>"))).toBeNull();
+  });
+});
+
+describe("tamanhos", () => {
+  const size = (name: string, price: string) => { const f = new FormData(); f.append("tamanho_nome", name); f.append("tamanho_preco", price); return f; };
+  it("exige um valor para cada tamanho", () => {
+    expect(readSizes(size("500 ml", "18,00"))).toEqual([{ name: "500 ml", cents: 1800 }]);
+    expect(readSizes(size("", ""))).toEqual([]);
+    expect(() => readSizes(size("300 ml", ""))).toThrow();
+    expect(() => readSizes(size("300 ml", "0"))).toThrow("maior que zero");
   });
 });

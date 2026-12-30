@@ -43,7 +43,7 @@ export function ProductDialog({ product, category, onClose, onAdd }: Props) {
                 }}
               />
               <span>{option.name}</span>
-              {option.priceCents > 0 && <span>{group.rule === "sum" && "+ "}{formatBRL(option.priceCents)}</span>}
+              {option.priceCents > 0 && <span>{group.rule === "sum" && !(group.name === "Tamanho" && product.priceCents === 0) && "+ "}{formatBRL(option.priceCents)}</span>}
             </label>
           ))}
         </fieldset>

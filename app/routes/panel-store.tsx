@@ -2,11 +2,11 @@ import { useState } from "react";
 import { Form, Link } from "react-router";
 import { PageHero } from "../components/PageHero";
 import { ProductArt } from "../components/ProductArt";
-import { ExtraFields } from "../components/ExtraFields";
+import { ExtraFields, SizeFields } from "../components/ExtraFields";
 import { ImageInput } from "../components/ImageInput";
 import { cloudflareContext } from "../lib/context";
-import { readExtras } from "../lib/extras";
-import { addExtras } from "../lib/extras.server";
+import { readExtras, readSizes } from "../lib/extras";
+import { addExtras, addSizes } from "../lib/extras.server";
 import { imageUrl } from "../lib/images";
 import { readImage, removeImage, saveImage } from "../lib/images.server";
 import { formatBRL } from "../lib/demo-stores";
@@ -70,9 +70,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       }
       case "produto": {
         // Valida tudo antes de gravar, para não deixar produto pela metade.
+        const sizes = readSizes(form);
         const product = {
           store_id, category_id: text(form, "categoria", "Categoria", 36), name: text(form, "nome", "Produto", 100),
-          description: text(form, "descricao", "Descrição", 500, false), price_cents: money(form, "preco", "Preço"),
+          description: text(form, "descricao", "Descrição", 500, false), price_cents: sizes.length ? 0 : money(form, "preco", "Preço"),
         };
         const extras = readExtras(form);
         const photo = await readImage(form, "foto");
@@ -80,7 +81,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         const created = await db.from("products").insert({ ...product, image_path }).select("id").single();
         if (created.error) await removeImage(db, image_path);
         check(created);
-        if (created.data) await addExtras(db, store_id, created.data.id, extras);
+        if (created.data) {
+          await addSizes(db, store_id, created.data.id, sizes);
+          await addExtras(db, store_id, created.data.id, extras);
+        }
         return;
       }
       case "logo":
@@ -219,7 +223,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
                     <li key={p.id} data-sold-out={!p.available || undefined}>
                       <ProductArt name={p.name} category={category.name} image={imageUrl(base, p.image_path)} />
                       <Link to={`produto/${p.id}`} relative="path" className="cover">{p.name}</Link>
-                      <span>{p.price_cents > 0 ? formatBRL(p.price_cents) : "preço nas opções"}</span>
+                      <span>{p.price_cents > 0 ? formatBRL(p.price_cents) : "preço por opção"}</span>
                       <Form method="post" preventScrollReset>
                         <input type="hidden" name="id" value={p.id} />
                         <input type="hidden" name="valor" value={p.available ? "nao" : "sim"} />
@@ -236,8 +240,9 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
                     <input type="hidden" name="categoria" value={category.id} />
                     <label>Nome do produto<input name="nome" required maxLength={100} /></label>
                     <label>Descrição<input name="descricao" maxLength={500} /></label>
-                    <label>Preço<input name="preco" required inputMode="decimal" placeholder="0,00" /></label>
-                    <p className="note">Se o preço depende do tamanho ou do sabor, coloque 0 e crie as opções depois.</p>
+                    <label>Preço<input name="preco" inputMode="decimal" placeholder="0,00" /></label>
+                    <p className="note">Com tamanhos, deixe o preço em branco.</p>
+                    <SizeFields />
                     <ImageInput name="foto" label="Foto do produto (opcional)" maxSide={1200} />
                     <ExtraFields />
                     <button className="solid" name="intent" value="produto">Adicionar produto</button>

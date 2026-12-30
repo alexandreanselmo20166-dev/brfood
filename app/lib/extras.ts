@@ -1,18 +1,30 @@
 import { FormError, parseMoney } from "./forms";
 
-/** Linhas "adicional + valor" do formulário. Linhas em branco são ignoradas; valor vazio é grátis. */
-export function readExtras(form: FormData): { name: string; cents: number }[] {
-  const prices = form.getAll("adicional_preco").map(String);
-  const extras = form.getAll("adicional_nome").map(String).flatMap((raw, i) => {
+export type Row = { name: string; cents: number };
+
+/** Linhas "nome + valor" do formulário. Linhas em branco são ignoradas. */
+function readRows(form: FormData, field: "adicional" | "tamanho", label: string, emptyPrice: number | null): Row[] {
+  const prices = form.getAll(`${field}_preco`).map(String);
+  const rows = form.getAll(`${field}_nome`).map(String).flatMap((raw, i) => {
     const name = raw.trim();
     const price = (prices[i] ?? "").trim();
     if (!name && !price) return [];
-    if (!name) throw new FormError("Dê um nome a cada adicional.");
-    if (name.length > 60) throw new FormError("O nome do adicional aceita até 60 caracteres.");
-    const cents = price ? parseMoney(price) : 0;
+    if (!name) throw new FormError(`Dê um nome a cada ${label}.`);
+    if (name.length > 60) throw new FormError(`O nome do ${label} aceita até 60 caracteres.`);
+    const cents = price ? parseMoney(price) : emptyPrice;
     if (cents === null) throw new FormError(`Escreva o valor de “${name}” como 3,50.`);
     return [{ name, cents }];
   });
-  if (extras.length > 20) throw new FormError("São até 20 adicionais por produto.");
-  return extras;
+  if (rows.length > 20) throw new FormError(`São até 20 de cada ${label} por produto.`);
+  return rows;
+}
+
+/** Adicional sem valor é grátis. */
+export const readExtras = (form: FormData) => readRows(form, "adicional", "adicional", 0);
+
+/** Todo tamanho precisa de preço: é o valor final do produto naquele tamanho. */
+export function readSizes(form: FormData): Row[] {
+  const sizes = readRows(form, "tamanho", "tamanho", null);
+  if (sizes.some((s) => s.cents === 0)) throw new FormError("Cada tamanho precisa de um valor maior que zero.");
+  return sizes;
 }

@@ -47,8 +47,8 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await expect(page.getByRole("alert")).toContainText("49,90");
   await page.getByLabel("Preço", { exact: true }).fill("0");
   await page.getByLabel("Foto do produto (opcional)").setInputFiles(picture);
-  await page.getByLabel("Adicional 1").fill("Ovo frito");
-  await page.getByLabel("Valor 1").fill("3,00");
+  await page.getByLabel("Adicional 1", { exact: true }).fill("Ovo frito");
+  await page.getByLabel("Valor do adicional 1").fill("3,00");
   await page.getByRole("button", { name: "Adicionar produto" }).click();
   await accessible(page);
 
@@ -57,16 +57,11 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   const title = await page.locator(".products .cover").boundingBox();
   expect((art?.x ?? 0) + (art?.width ?? 0)).toBeLessThanOrEqual(title?.x ?? 0);
   await page.getByRole("link", { name: "Marmita do dia" }).click();
-  await page.getByLabel("Nome do grupo").fill("Tamanho");
-  await page.getByLabel("Mínimo de escolhas").fill("1");
-  await page.getByRole("button", { name: "Criar grupo" }).click();
-  await page.getByLabel("Nova opção em Tamanho").fill("Média");
-  await page.getByLabel("Preço em Tamanho").fill("22,50");
-  await page.getByRole("button", { name: "Adicionar opção em Tamanho" }).click();
-  await expect(page.getByText("Média: R$ 22,50")).toBeVisible();
-  await expect(page.getByLabel("Nova opção em Tamanho")).toHaveValue("");
-  await accessible(page);
-
+  await page.getByLabel("Tamanho 1", { exact: true }).fill("Média");
+  await page.getByLabel("Valor do tamanho 1").fill("22,50");
+  await page.getByRole("button", { name: "Salvar tamanhos" }).click();
+  await expect(page.getByLabel("Média", { exact: true })).toHaveValue("22,50");
+  await expect(page.getByLabel("Tamanho 1", { exact: true })).toHaveValue("");
   await page.goto(panelUrl);
   await page.getByRole("button", { name: "Publicar loja" }).click();
   await expect(page.getByRole("button", { name: "Copiar link" })).toBeVisible();
@@ -90,12 +85,6 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await customer.getByRole("button", { name: "Escolher Marmita do dia" }).click();
   await customer.getByLabel("Média").check();
   await customer.getByLabel(/Ovo frito/).check();
-  await customer.screenshot({ path: '/tmp/claude-0/s/683696108750/scratchpad/i-escolha.png' });
-  await customer.getByRole('button', { name: 'Voltar' }).click();
-  await customer.screenshot({ path: '/tmp/claude-0/s/683696108750/scratchpad/i-loja.png' });
-  await customer.getByRole('button', { name: 'Escolher Marmita do dia' }).click();
-  await customer.getByLabel('Média').check();
-  await customer.getByLabel(/Ovo frito/).check();
   await customer.getByRole("button", { name: /^Adicionar/ }).click();
   await customer.getByLabel("Endereço").fill("Rua das Flores, 10, Centro");
   await customer.getByLabel("Seu nome").fill("Cliente Teste");
@@ -104,6 +93,37 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await customer.getByRole("button", { name: "Enviar pedido" }).click();
   await expect(customer.getByRole("status").filter({ hasText: "enviado" })).toContainText("30,50");
   await expect(customer.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", /wa\.me\/5511999990000\?text=/);
+
+  // Produto vendido por tamanho: cada um com o seu preço final.
+  await page.getByText("+ Adicionar produto em Marmitas").click();
+  await page.getByLabel("Nome do produto").fill("Açaí especial");
+  await page.getByLabel("Tamanho 1", { exact: true }).fill("300 ml");
+  await page.getByLabel("Valor do tamanho 1").fill("14,00");
+  await page.getByLabel("Tamanho 2", { exact: true }).fill("500 ml");
+  await page.getByLabel("Valor do tamanho 2").fill("19,00");
+  await page.getByRole("button", { name: "Adicionar produto" }).click();
+  await page.getByRole("link", { name: "Açaí especial" }).click();
+  await page.getByLabel("500 ml", { exact: true }).fill("21,00");
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST"),
+    page.getByRole("button", { name: "Salvar valor: 500 ml" }).click(),
+  ]);
+  await expect(page.getByLabel("500 ml", { exact: true })).toHaveValue("21,00");
+
+  await customer.reload();
+  await customer.getByRole("button", { name: "Escolher Açaí especial" }).click();
+  await expect(customer.getByRole("dialog")).not.toContainText("+ R$ 21,00");
+  await customer.getByLabel("500 ml").check();
+  await expect(customer.getByRole("button", { name: /^Adicionar/ })).toContainText("21,00");
+  await customer.getByRole("button", { name: "Voltar" }).click();
+
+  // Excluir os tamanhos devolve um preço ao produto, que não passa a sair de graça.
+  await page.getByLabel("500 ml", { exact: true }).scrollIntoViewIfNeeded();
+  await page.getByRole("button", { name: "Excluir 500 ml" }).click();
+  await expect(page.getByLabel("500 ml", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Excluir 300 ml" }).click();
+  await expect(page.getByLabel("Preço", { exact: true })).toHaveValue("14,00");
+  await page.goto(panelUrl);
 
   await page.getByRole("link", { name: "Ver pedidos" }).click();
   await expect(page.getByText("1x Marmita do dia (Média, Ovo frito)")).toBeVisible();

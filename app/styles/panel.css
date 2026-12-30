@@ -111,3 +111,6 @@ summary { min-height: var(--touch); display: flex; align-items: center; cursor: 
 .extras legend { font-weight: 600; }
 .extras > div { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--s3); align-items: end; }
 .extras label { display: grid; gap: var(--s1); }
+.prices form { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--s2); align-items: end; width: 100%; }
+.panel-app .rows.prices label { display: grid; gap: var(--s1); font-weight: 600; }
+.panel-app .rows.prices input:not([type="hidden"]) { width: 100%; min-height: var(--touch); padding-inline: var(--s3); border: 2px solid var(--line); border-radius: var(--s4) var(--s1); background: var(--bg); }
