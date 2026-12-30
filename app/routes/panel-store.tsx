@@ -35,6 +35,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         if (!/^#[0-9a-f]{6}$/i.test(color)) throw new FormError("Escolha uma cor válida.");
         return check(await db.from("stores").update({
           name: text(form, "nome", "Nome", 80),
+          phone: text(form, "whatsapp", "WhatsApp", 20, false) || null,
+          pix_key: text(form, "pix", "Chave Pix", 140, false) || null,
           description: text(form, "descricao", "Descrição", 500, false),
           theme_color: color,
           min_order_cents: money(form, "minimo", "Pedido mínimo"),
@@ -83,6 +85,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
     <>
       <h1>{store.name}</h1>
       {error}
+      <p><Link className="solid link" to="pedidos" relative="path">Ver pedidos</Link></p>
       <section className="card">
         <h2>Seu link de delivery</h2>
         {published ? (
@@ -174,6 +177,8 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
             <Form method="post" className="form" preventScrollReset key={store.id}>
               <label>Nome<input name="nome" required maxLength={80} defaultValue={store.name} /></label>
               <label>Descrição<input name="descricao" maxLength={500} defaultValue={store.description} /></label>
+              <label>WhatsApp que recebe os pedidos<input name="whatsapp" inputMode="tel" maxLength={20} placeholder="11 99999-0000" defaultValue={store.phone ?? ""} /></label>
+              <label>Chave Pix (opcional)<input name="pix" maxLength={140} defaultValue={store.pix_key ?? ""} /></label>
               <label>Cor da loja<input name="cor" type="color" defaultValue={store.theme_color ?? "#1b3fb5"} /></label>
               <label>Pedido mínimo<input name="minimo" inputMode="decimal" defaultValue={moneyInput(store.min_order_cents)} /></label>
               <label>Tempo de preparo (minutos)<input name="preparo" inputMode="numeric" defaultValue={store.prep_time_minutes} /></label>

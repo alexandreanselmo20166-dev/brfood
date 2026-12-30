@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { data, isRouteErrorResponse } from "react-router";
+import { Checkout } from "../components/Checkout";
 import { ProductDialog } from "../components/ProductDialog";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { addItem, cartLines, parseCart, startingPrice, type CartItem } from "../lib/cart";
@@ -7,6 +8,7 @@ import { cloudflareContext } from "../lib/context";
 import { DEMO_STORE } from "../lib/demo-menu";
 import { formatBRL } from "../lib/demo-stores";
 import { fetchStore, type Product, type StoreView } from "../lib/store";
+import { placeOrder, type OrderResult } from "../lib/place-order.server";
 import { textOn } from "../lib/theme";
 import type { Route } from "./+types/store";
 
@@ -27,15 +29,22 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return { store, demo: false };
 }
 
+export async function action({ params, context, request }: Route.ActionArgs): Promise<OrderResult> {
+  if (request.headers.get("Origin") !== new URL(request.url).origin) throw new Response("Origem não permitida", { status: 403 });
+  if (params.slug === DEMO_STORE.slug) return { ok: false, error: "Esta é uma demonstração: o pedido não é enviado." };
+  const { env } = context.get(cloudflareContext);
+  return placeOrder(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, params.slug, await request.formData());
+}
+
 function useCart(store: StoreView) {
   const key = `carrinho:${store.slug}`;
   const [items, setItems] = useState<CartItem[] | null>(null);
   // Só no navegador: o servidor não conhece o carrinho do aparelho.
   useEffect(() => setItems(parseCart(localStorage.getItem(key))), [key]);
-  function update(next: CartItem[]) {
+  const update = useCallback((next: CartItem[]) => {
     setItems(next);
     localStorage.setItem(key, JSON.stringify(next));
-  }
+  }, [key]);
   return { ready: items !== null, items: items ?? [], update };
 }
 
@@ -43,6 +52,8 @@ export default function Store({ loaderData }: Route.ComponentProps) {
   const { store, demo } = loaderData;
   const { ready, items, update } = useCart(store);
   const [open, setOpen] = useState<Product | null>(null);
+  const [ordered, setOrdered] = useState(false);
+  const clear = useCallback(() => { setOrdered(true); update([]); }, [update]);
   const lines = cartLines(store, items);
   const subtotal = lines.reduce((sum, l) => sum + l.totalCents, 0);
   const missing = Math.max(store.minOrderCents - subtotal, 0);
@@ -102,7 +113,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
           </section>
         ))}
 
-        {lines.length > 0 && (
+        {(lines.length > 0 || ordered) && (
           <section className="cart" id="carrinho" aria-labelledby="titulo-carrinho">
             <h2 id="titulo-carrinho">Seu pedido</h2>
             <ul>
@@ -121,9 +132,9 @@ export default function Store({ loaderData }: Route.ComponentProps) {
                 </li>
               ))}
             </ul>
-            <p className="total">Subtotal <strong>{formatBRL(subtotal)}</strong></p>
-            <p>{missing > 0 ? `Faltam ${formatBRL(missing)} para o pedido mínimo.` : "A taxa de entrega depende do seu endereço."}</p>
-            <p className="note">O envio do pedido para a loja ainda está em construção.</p>
+            {lines.length > 0 && <p className="total">Subtotal <strong>{formatBRL(subtotal)}</strong></p>}
+            {lines.length > 0 && missing > 0 && <p>Faltam {formatBRL(missing)} para o pedido mínimo.</p>}
+            {ready && <Checkout store={store} lines={lines} subtotal={subtotal} onSent={clear} />}
           </section>
         )}
         {demo && <p className="note">Loja de demonstração: nomes, preços e pedidos são fictícios.</p>}

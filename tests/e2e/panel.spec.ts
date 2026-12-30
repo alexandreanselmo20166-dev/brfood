@@ -56,9 +56,35 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await page.getByRole("button", { name: "Publicar loja" }).click();
   await expect(page.getByRole("button", { name: "Copiar link" })).toBeVisible();
 
-  const customer = await browser.newPage();
+  const customer = await (await browser.newContext()).newPage();
   await customer.goto(link);
   await expect(customer.getByText("a partir de R$ 22,50")).toBeVisible();
+
+  await page.getByLabel("WhatsApp que recebe os pedidos").fill("11 99999-0000");
+  await page.getByRole("button", { name: "Salvar dados" }).click();
+  await page.getByLabel("Até quantos km").fill("2");
+  await page.getByLabel("Taxa").fill("5,00");
+  await page.getByRole("button", { name: "Salvar taxa" }).click();
+  await expect(page.getByText("Até 2 km: R$ 5,00")).toBeVisible();
+
+  await customer.reload();
+  await customer.getByRole("button", { name: "Escolher Marmita do dia" }).click();
+  await customer.getByLabel("Média").check();
+  await customer.getByRole("button", { name: /^Adicionar/ }).click();
+  await customer.getByLabel("Endereço").fill("Rua das Flores, 10, Centro");
+  await customer.getByLabel("Seu nome").fill("Cliente Teste");
+  await customer.getByLabel("Telefone com DDD").fill(`11 9${String(Date.now()).slice(-8)}`);
+  await accessible(customer);
+  await customer.getByRole("button", { name: "Enviar pedido" }).click();
+  await expect(customer.getByRole("status").filter({ hasText: "enviado" })).toContainText("27,50");
+  await expect(customer.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", /wa\.me\/5511999990000\?text=/);
+
+  await page.getByRole("link", { name: "Ver pedidos" }).click();
+  await expect(page.getByText("1x Marmita do dia (Média)")).toBeVisible();
+  await accessible(page);
+  await page.getByRole("button", { name: "Aceitar" }).click();
+  await expect(page.getByRole("heading", { name: /: Aceito$/ })).toBeVisible();
+  await page.goto(panelUrl);
 
   await page.getByRole("button", { name: "Marcar como esgotado: Marmita do dia" }).click();
   await expect(page.getByRole("button", { name: "Voltar a vender: Marmita do dia" })).toBeVisible();

@@ -459,14 +459,14 @@ isOneToOne: true
                   ]
                 },"stores": {
                   Row: {
-                    "address_line": string,"city": string,"cover_path": string | null,"created_at": string,"created_by": string | null,"cuisine_id": string | null,"delivery_radius_m": number,"description": string,"id": string,"is_paused": boolean,"location": unknown,"logo_path": string | null,"min_order_cents": number,"name": string,"phone": string | null,"prep_time_minutes": number,"slug": string,"state": string | null,"status": Database["public"]['Enums']["store_status"],"theme_color": string | null,"timezone": string
+                    "address_line": string,"city": string,"cover_path": string | null,"created_at": string,"created_by": string | null,"cuisine_id": string | null,"delivery_radius_m": number,"description": string,"id": string,"is_paused": boolean,"location": unknown,"logo_path": string | null,"min_order_cents": number,"name": string,"phone": string | null,"pix_key": string | null,"prep_time_minutes": number,"slug": string,"state": string | null,"status": Database["public"]['Enums']["store_status"],"theme_color": string | null,"timezone": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "address_line"?: string,"city"?: string,"cover_path"?: string | null,"created_at"?: string,"created_by"?: string | null,"cuisine_id"?: string | null,"delivery_radius_m"?: number,"description"?: string,"id"?: string,"is_paused"?: boolean,"location"?: unknown,"logo_path"?: string | null,"min_order_cents"?: number,"name": string,"phone"?: string | null,"prep_time_minutes"?: number,"slug": string,"state"?: string | null,"status"?: Database["public"]['Enums']["store_status"],"theme_color"?: string | null,"timezone"?: string
+                    "address_line"?: string,"city"?: string,"cover_path"?: string | null,"created_at"?: string,"created_by"?: string | null,"cuisine_id"?: string | null,"delivery_radius_m"?: number,"description"?: string,"id"?: string,"is_paused"?: boolean,"location"?: unknown,"logo_path"?: string | null,"min_order_cents"?: number,"name": string,"phone"?: string | null,"pix_key"?: string | null,"prep_time_minutes"?: number,"slug": string,"state"?: string | null,"status"?: Database["public"]['Enums']["store_status"],"theme_color"?: string | null,"timezone"?: string
                   }
                   Update: {
-                    "address_line"?: string,"city"?: string,"cover_path"?: string | null,"created_at"?: string,"created_by"?: string | null,"cuisine_id"?: string | null,"delivery_radius_m"?: number,"description"?: string,"id"?: string,"is_paused"?: boolean,"location"?: unknown,"logo_path"?: string | null,"min_order_cents"?: number,"name"?: string,"phone"?: string | null,"prep_time_minutes"?: number,"slug"?: string,"state"?: string | null,"status"?: Database["public"]['Enums']["store_status"],"theme_color"?: string | null,"timezone"?: string
+                    "address_line"?: string,"city"?: string,"cover_path"?: string | null,"created_at"?: string,"created_by"?: string | null,"cuisine_id"?: string | null,"delivery_radius_m"?: number,"description"?: string,"id"?: string,"is_paused"?: boolean,"location"?: unknown,"logo_path"?: string | null,"min_order_cents"?: number,"name"?: string,"phone"?: string | null,"pix_key"?: string | null,"prep_time_minutes"?: number,"slug"?: string,"state"?: string | null,"status"?: Database["public"]['Enums']["store_status"],"theme_color"?: string | null,"timezone"?: string
                   }
                   Relationships: [
                     {
@@ -486,6 +486,9 @@ isOneToOne: false
             "is_platform_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"place_order":
+{ Args: { "p_address": string,"p_delivery": boolean,"p_distance_m": number,"p_expected_total": number,"p_items": Json,"p_key": string,"p_name": string,"p_notes": string,"p_payment": Database["public"]['Enums']["payment_method"],"p_phone": string,"p_slug": string }; Returns: Json
+                           },
 "review_store":
 { Args: { "p_commission_bps"?: number,"p_reason"?: string,"p_status": Database["public"]['Enums']["store_status"],"p_store": string }; Returns: undefined
                            },
@@ -502,7 +505,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "coupon_type": "percent"|"fixed","member_role": "owner"|"staff","order_status": "aguardando_pagamento"|"pago"|"aceito"|"em_preparo"|"pronto"|"saiu_para_entrega"|"entregue"|"expirado"|"recusado"|"cancelado","payment_method": "pix"|"card","store_status": "draft"|"pending"|"approved"|"rejected"|"suspended"
+            "coupon_type": "percent"|"fixed","member_role": "owner"|"staff","order_status": "aguardando_pagamento"|"recebido"|"pago"|"aceito"|"em_preparo"|"pronto"|"saiu_para_entrega"|"entregue"|"expirado"|"recusado"|"cancelado","payment_method": "pix"|"card"|"cash","store_status": "draft"|"pending"|"approved"|"rejected"|"suspended"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -622,7 +625,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "coupon_type": ["percent", "fixed"],"member_role": ["owner", "staff"],"order_status": ["aguardando_pagamento", "pago", "aceito", "em_preparo", "pronto", "saiu_para_entrega", "entregue", "expirado", "recusado", "cancelado"],"payment_method": ["pix", "card"],"store_status": ["draft", "pending", "approved", "rejected", "suspended"]
+            "coupon_type": ["percent", "fixed"],"member_role": ["owner", "staff"],"order_status": ["aguardando_pagamento", "recebido", "pago", "aceito", "em_preparo", "pronto", "saiu_para_entrega", "entregue", "expirado", "recusado", "cancelado"],"payment_method": ["pix", "card", "cash"],"store_status": ["draft", "pending", "approved", "rejected", "suspended"]
           }
         }
 } as const

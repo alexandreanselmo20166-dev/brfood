@@ -108,3 +108,6 @@ main { padding-block: var(--s5) 6rem; display: grid; gap: var(--s6); }
 summary { min-height: var(--touch); display: flex; align-items: center; cursor: pointer; color: var(--primary); font-weight: 600; }
 .toast { position: sticky; top: var(--s2); z-index: 2; padding: var(--s3); background: var(--surface); border: 2px solid currentColor; }
 summary.solid { justify-content: center; list-style: none; margin-block: var(--s3); }
+.link { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.buttons { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.cart .card { margin-top: var(--s4); }
