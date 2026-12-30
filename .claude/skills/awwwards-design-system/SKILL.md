@@ -7,7 +7,11 @@ description: Sistema de design do produto (tokens, tipografia, grid, motion, mic
 Use sempre com `frontend-design`. Se a direção visual ainda não foi aprovada (tabela de tokens abaixo vazia), não invente uma: apresente 3 direções e peça a escolha.
 
 ## Tokens (preencher na Fase 3, após aprovação)
-Direção aprovada: —
+Direção aprovada: **Azulejo** (modernismo brasileiro: calmo, geométrico, confiável).
+- Cores: cobalto `#1b3fb5`, folha `#1f7a4d`, manga `#ffa41b`, louça `#fbfcff`, noite `#0e1433`.
+- Tipos: Bricolage Grotesque 700 (títulos), Instrument Sans 400/600 (texto), servidas por nós.
+- Assinatura: painel de azulejos (`app/components/Tiles.tsx`), que se reencaixa quando o conteúdo muda. Cantos "folha" (dois cantos opostos arredondados).
+- Voz: gentil e clara, sem gíria.
 Arquivo-fonte: `app/styles/tokens.css` (variáveis CSS; temas claro e escuro). Componentes usam só tokens semânticos, nunca hex ou px soltos.
 Grupos: cor, tipo (display e texto, escala fluida com `clamp`), espaço (base 4px), raio, elevação, duração, easing, z-index.
 
