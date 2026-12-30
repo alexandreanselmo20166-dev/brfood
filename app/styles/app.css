@@ -1,0 +1,4 @@
+/* Estilo provisório. Os tokens do design system entram na Fase 3. */
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+body { margin: 0; }
+main { max-width: 40rem; margin-inline: auto; padding: 3rem 1.25rem; }

@@ -1,0 +1,26 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "brfood-dev",
+  "main": "./workers/app.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  "upload_source_maps": true,
+  // URL e chave "publishable" são públicas por natureza. Segredos NUNCA vão aqui.
+  "vars": { "APP_ENV": "development", "SUPABASE_URL": "https://aewwbddnfhpnjtugfsfq.supabase.co", "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_4l60UQmvp2NSGzKL9nzaxQ_w01bgKPm" },
+  "env": {
+    "preview": {
+      "name": "brfood-preview",
+      "workers_dev": true,
+      "preview_urls": true,
+      "observability": { "enabled": true },
+      "vars": { "APP_ENV": "preview", "SUPABASE_URL": "https://aewwbddnfhpnjtugfsfq.supabase.co", "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_4l60UQmvp2NSGzKL9nzaxQ_w01bgKPm" }
+    },
+    "production": {
+      "name": "brfood",
+      "observability": { "enabled": true },
+      // O projeto Supabase de produção ainda não existe; preencher antes do lançamento.
+      "vars": { "APP_ENV": "production", "SUPABASE_URL": "", "SUPABASE_PUBLISHABLE_KEY": "" }
+    }
+  }
+}
