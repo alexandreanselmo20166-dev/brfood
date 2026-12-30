@@ -105,6 +105,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
         <>
           <section>
             <h2>Cardápio</h2>
+            {categories.length === 0 && <p>Para cadastrar um produto, crie primeiro uma categoria, como “Lanches” ou “Bebidas”.</p>}
             {categories.map((category) => (
               <div key={category.id} className="card">
                 <h3>{category.name}</h3>
@@ -123,8 +124,8 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
                     </li>
                   ))}
                 </ul>
-                <details>
-                  <summary>Novo produto em {category.name}</summary>
+                <details open={category.products.length === 0 || undefined}>
+                  <summary className="solid">+ Adicionar produto em {category.name}</summary>
                   <Form method="post" className="form" preventScrollReset key={category.products.length}>
                     <input type="hidden" name="categoria" value={category.id} />
                     <label>Nome do produto<input name="nome" required maxLength={100} /></label>

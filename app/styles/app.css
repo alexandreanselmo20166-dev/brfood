@@ -107,3 +107,4 @@ main { padding-block: var(--s5) 6rem; display: grid; gap: var(--s6); }
 .rows li > :first-child { flex: 1; min-width: 8rem; }
 summary { min-height: var(--touch); display: flex; align-items: center; cursor: pointer; color: var(--primary); font-weight: 600; }
 .toast { position: sticky; top: var(--s2); z-index: 2; padding: var(--s3); background: var(--surface); border: 2px solid currentColor; }
+summary.solid { justify-content: center; list-style: none; margin-block: var(--s3); }

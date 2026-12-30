@@ -33,7 +33,6 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
 
   await page.getByLabel("Nova categoria").fill("Marmitas");
   await page.getByRole("button", { name: "Criar categoria" }).click();
-  await page.getByText("Novo produto em Marmitas").click();
   await page.getByLabel("Nome do produto").fill("Marmita do dia");
   await page.getByLabel("Preço", { exact: true }).fill("abc");
   await page.getByRole("button", { name: "Adicionar produto" }).click();
