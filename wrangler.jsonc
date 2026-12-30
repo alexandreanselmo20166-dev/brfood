@@ -14,7 +14,11 @@
       "workers_dev": true,
       "preview_urls": true,
       "observability": { "enabled": true },
-      "vars": { "APP_ENV": "preview", "SUPABASE_URL": "https://aewwbddnfhpnjtugfsfq.supabase.co", "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_4l60UQmvp2NSGzKL9nzaxQ_w01bgKPm" }
+      "vars": { "APP_ENV": "preview", "SUPABASE_URL": "https://aewwbddnfhpnjtugfsfq.supabase.co", "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_4l60UQmvp2NSGzKL9nzaxQ_w01bgKPm" },
+      // Exigido por "wrangler preview" (usado pelo Workers Builds nas branches).
+      "previews": {
+        "vars": { "APP_ENV": "preview", "SUPABASE_URL": "https://aewwbddnfhpnjtugfsfq.supabase.co", "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_4l60UQmvp2NSGzKL9nzaxQ_w01bgKPm" }
+      }
     },
     "production": {
       "name": "brfood",
