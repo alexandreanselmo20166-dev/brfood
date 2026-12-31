@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Form, Link } from "react-router";
+import { StyleForm, type Style } from "../components/StyleForm";
 import { PageHero } from "../components/PageHero";
 import { ProductArt } from "../components/ProductArt";
 import { ExtraFields, SizeFields } from "../components/ExtraFields";
@@ -40,15 +41,24 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
   return formAction(async () => {
     switch (intent) {
+      case "estilo": {
+        const hex = (field: string) => {
+          const value = String(form.get(field) ?? "").trim();
+          if (value && !/^#[0-9a-f]{6}$/i.test(value)) throw new FormError("Escolha uma cor válida.");
+          return value || null;
+        };
+        return check(await db.from("stores").update({
+          theme_color: hex("cor"), hero_text_color: hex("cor_topo"), text_color: hex("cor_texto"),
+          title_scale: integer(form, "titulo", "Tamanho dos títulos", 80, 130),
+          text_scale: integer(form, "texto", "Tamanho dos textos", 90, 130),
+        }).eq("id", store_id).select("id"));
+      }
       case "loja": {
-        const color = text(form, "cor", "Cor", 7);
-        if (!/^#[0-9a-f]{6}$/i.test(color)) throw new FormError("Escolha uma cor válida.");
         return check(await db.from("stores").update({
           name: text(form, "nome", "Nome", 80),
           phone: text(form, "whatsapp", "WhatsApp", 20, false) || null,
           pix_key: text(form, "pix", "Chave Pix", 140, false) || null,
           description: text(form, "descricao", "Descrição", 500, false),
-          theme_color: color,
           min_order_cents: money(form, "minimo", "Pedido mínimo"),
           prep_time_minutes: integer(form, "preparo", "Tempo de preparo", 1, 240),
           is_paused: form.get("pausada") === "on",
@@ -115,18 +125,17 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   });
 }
 
-const SWATCHES = [
-  ["#1b3fb5", "azul cobalto"], ["#8a2b12", "tijolo"], ["#1f6b45", "verde folha"],
-  ["#5b1f6e", "açaí"], ["#b3123f", "framboesa"], ["#1c1c22", "carvão"],
-] as const;
-
 export default function PanelStore({ loaderData, actionData }: Route.ComponentProps) {
   const { base, store, isMember, isAdmin, fees, categories } = loaderData;
   const logo = imageUrl(base, store.logo_path);
   const cover = imageUrl(base, store.cover_path);
   const [copied, setCopied] = useState(false);
-  // A cor muda na tela na hora; só é gravada ao salvar os dados.
-  const [color, setColor] = useState(store.theme_color ?? "#1b3fb5");
+  // As cores mudam na tela na hora; só são gravadas ao salvar.
+  const [style, setStyle] = useState<Style>({
+    color: store.theme_color ?? "#1b3fb5", heroText: store.hero_text_color, textColor: store.text_color,
+    titleScale: store.title_scale, textScale: store.text_scale,
+  });
+  const color = style.color;
   const published = store.status === "approved";
   const path = `/loja/${store.slug}`;
   const steps = [
@@ -148,6 +157,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
       {isMember && (
         <nav className="cats" aria-label="Partes do cadastro">
           <ul className="wrap">
+            <li><a href="#estilo">Cores e letras</a></li>
             <li><a href="#aparencia">Imagens</a></li>
             <li><a href="#cardapio">Cardápio</a></li>
             <li><a href="#entrega">Entrega</a></li>
@@ -194,6 +204,11 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
           {actionData && !actionData.error && <p className="saved toast" role="status">Salvo</p>}
           {!isMember ? <p>Só a equipe da loja altera os dados e o cardápio.</p> : (
             <>
+          <section className="block" id="estilo">
+            <h2>Cores e letras</h2>
+            <StyleForm name={store.name} value={style} onChange={setStyle} />
+          </section>
+
           <section className="block" id="aparencia">
             <h2>Imagens da loja</h2>
             <p className="note">Sem imagem, a página usa os azulejos.</p>
@@ -289,12 +304,6 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
               <label>Descrição<input name="descricao" maxLength={500} defaultValue={store.description} /></label>
               <label>WhatsApp que recebe os pedidos<input name="whatsapp" inputMode="tel" maxLength={20} placeholder="11 99999-0000" defaultValue={store.phone ?? ""} /></label>
               <label>Chave Pix (opcional)<input name="pix" maxLength={140} defaultValue={store.pix_key ?? ""} /></label>
-              <label>Cor da loja<input name="cor" type="color" value={color} onChange={(e) => setColor(e.target.value)} /></label>
-              <div className="swatches">
-                {SWATCHES.map(([hex, label]) => (
-                  <button type="button" key={hex} style={{ background: hex }} aria-label={`Usar ${label}`} aria-pressed={color === hex} onClick={() => setColor(hex)} />
-                ))}
-              </div>
               <label>Pedido mínimo<input name="minimo" inputMode="decimal" defaultValue={moneyInput(store.min_order_cents)} /></label>
               <label>Tempo de preparo (minutos)<input name="preparo" inputMode="numeric" defaultValue={store.prep_time_minutes} /></label>
               <label className="choice"><input name="pausada" type="checkbox" defaultChecked={store.is_paused} />Pausar pedidos (loja fechada)</label>

@@ -88,7 +88,12 @@ export default function Store({ loaderData }: Route.ComponentProps) {
   const choose = (product: Product) => (product.groups.length ? setOpen(product) : update(addItem(items, product.id, [])));
 
   return (
-    <div className="store-page" style={color ? ({ "--store": color, "--on-store": textOn(color) } as React.CSSProperties) : undefined}>
+    <div className="store-page" data-text={store.textColor ? "" : undefined} style={{
+      ...(color && { "--store": color, "--on-store": textOn(color) }),
+      ...(store.heroText && { "--hero-text": store.heroText }),
+      ...(store.textColor && { "--text-custom": store.textColor }),
+      "--title-scale": (store.titleScale ?? 100) / 100, "--text-scale": (store.textScale ?? 100) / 100,
+    } as React.CSSProperties}>
       <header className="store-hero">
         {store.cover
           ? <img className="mural" src={store.cover} alt="" fetchPriority="high" />

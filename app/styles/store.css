@@ -5,11 +5,14 @@
   --store-deep: color-mix(in oklab, var(--store), #05061a 45%);
   --store-soft: color-mix(in oklab, var(--store), #fff 62%);
   padding-bottom: 6rem;
+  font-size: calc(1rem * var(--text-scale, 1));
 }
+/* cor escolhida pelo lojista vale no tema claro; no escuro o texto segue claro */
+.store-page[data-text] { --text: light-dark(var(--text-custom), #eef1ff); color: var(--text); }
 .store-page h1, .store-page h2, .store-page h3 { font-stretch: 80%; font-weight: 800; letter-spacing: -0.015em; }
 
 /* topo: mural de azulejos da loja e o nome em tamanho de cartaz */
-.store-hero { display: grid; background: var(--store); color: var(--on-store); }
+.store-hero { display: grid; background: var(--store); color: var(--hero-text, var(--on-store)); }
 .mural { display: block; width: 100%; height: clamp(9rem, 30svh, 16rem); }
 .hero-panel { padding: var(--s4) var(--s4) var(--s6); min-width: 0; container-type: inline-size; }
 .hero-panel .bar { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); }
@@ -17,8 +20,8 @@
 .status { display: flex; align-items: center; gap: var(--s2); font-weight: 600; }
 .status::before { content: ""; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: #5ee08a; box-shadow: 0 0 0 4px #5ee08a40; }
 .status.closed::before { background: var(--manga); box-shadow: none; }
-.hero-panel h1 { font-size: clamp(2.75rem, calc(165cqi / var(--chars)), 9rem); line-height: 0.88; margin-block: var(--s5) var(--s3); overflow-wrap: anywhere; }
-.tagline { font-size: var(--step-1); max-width: 30ch; }
+.hero-panel h1 { font-size: min(calc(165cqi / var(--chars)), calc(clamp(2.75rem, 165cqi / var(--chars), 9rem) * var(--title-scale, 1))); line-height: 0.88; margin-block: var(--s5) var(--s3); overflow-wrap: anywhere; }
+.tagline { font-size: calc(var(--step-1) * var(--text-scale, 1)); max-width: 30ch; }
 .facts { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s5) 0 0; }
 .facts div { padding: var(--s2) var(--s4); border: 1px solid; border-radius: var(--s5) 0; }
 .facts dt { font-size: 0.75rem; }
@@ -40,7 +43,7 @@
   .cart { position: sticky; top: 5.5rem; max-height: calc(100svh - 7rem); overflow: auto; }
 }
 .store-main section { scroll-margin-top: 4.5rem; margin-bottom: var(--s7); }
-.store-main h2 { font-size: clamp(2rem, 1.4rem + 2.6vw, 3.25rem); }
+.store-main h2 { font-size: calc(clamp(2rem, 1.4rem + 2.6vw, 3.25rem) * var(--title-scale, 1)); }
 
 .menu { list-style: none; padding: 0; margin: var(--s4) 0 0; display: grid; gap: var(--s4); }
 @media (min-width: 48rem) { .menu { grid-template-columns: 1fr 1fr; } }
@@ -48,14 +51,14 @@
 .dish:has(.add:not(:disabled):hover) { transform: translateY(-3px); }
 .dish .art { border-radius: calc(var(--radius-leaf) - var(--s2)) var(--s2); }
 .dish-text { padding: var(--s2) var(--s2) var(--s2) 0; min-height: 7.5rem; display: flex; flex-direction: column; gap: var(--s1); }
-.dish h3 { font-size: 1.375rem; }
-.dish-text p { color: var(--muted); font-size: 0.875rem; line-height: 1.35; }
-.dish-text strong { margin-top: auto; padding-right: 3.5rem; font: 800 var(--step-1) var(--font-display); font-stretch: 85%; }
-.dish-text small { display: block; font: 400 0.75rem var(--font-text); color: var(--muted); }
+.dish h3 { font-size: calc(1.375rem * var(--title-scale, 1)); }
+.dish-text p { color: var(--muted); font-size: calc(0.875rem * var(--text-scale, 1)); line-height: 1.35; }
+.dish-text strong { margin-top: auto; padding-right: 3.5rem; font: 800 calc(var(--step-1) * var(--text-scale, 1)) var(--font-display); font-stretch: 85%; }
+.dish-text small { display: block; font: 400 calc(0.75rem * var(--text-scale, 1)) var(--font-text); color: var(--muted); }
 .feature { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); }
 .feature .art { aspect-ratio: 16 / 10; }
 .feature .dish-text { padding: 0 var(--s4) var(--s3); min-height: 0; }
-.feature h3 { font-size: clamp(2rem, 1.5rem + 2vw, 3rem); }
+.feature h3 { font-size: calc(clamp(2rem, 1.5rem + 2vw, 3rem) * var(--title-scale, 1)); }
 @media (min-width: 48rem) { .feature { grid-template-columns: 1fr 1fr; } .feature .art { aspect-ratio: 4 / 3; } }
 .dish[data-sold-out] .art { filter: grayscale(1) opacity(0.55); }
 
@@ -83,8 +86,8 @@
 @media (max-width: 63.99rem) { .cart[data-empty] { display: none; } }
 .cart ul { list-style: none; padding: 0; margin: var(--s3) 0 0; }
 .cart li { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); padding-block: var(--s3); border-bottom: 2px dashed var(--line); }
-.cart h3 { font-size: var(--step-1); }
-.cart li p { color: var(--muted); font-size: 0.875rem; }
+.cart h3 { font-size: calc(var(--step-1) * var(--title-scale, 1)); }
+.cart li p { color: var(--muted); font-size: calc(0.875rem * var(--text-scale, 1)); }
 .cart li .price { color: var(--text); font-weight: 600; }
 .qty { display: flex; align-items: center; gap: var(--s1); background: var(--bg); border-radius: 2rem; padding: 2px; font-weight: 600; }
 .qty button { width: var(--touch); height: var(--touch); border: 0; border-radius: 50%; background: none; color: var(--text); font: 600 1.25rem var(--font-text); cursor: pointer; }
@@ -104,9 +107,9 @@
 .sheet-art .art { aspect-ratio: 16 / 8; }
 .sheet-art .plate { width: auto; height: 92%; }
 .sheet-body { padding: var(--s5) var(--s4) 0; }
-.sheet h2 { font-size: var(--step-3); line-height: 0.95; margin-bottom: var(--s2); }
+.sheet h2 { font-size: calc(var(--step-3) * var(--title-scale, 1)); line-height: 0.95; margin-bottom: var(--s2); }
 .sheet fieldset { border: 0; padding: 0; margin: var(--s5) 0 0; }
-.sheet legend { font: 800 var(--step-1) var(--font-display); margin-bottom: var(--s2); }
+.sheet legend { font: 800 calc(var(--step-1) * var(--title-scale, 1)) var(--font-display); margin-bottom: var(--s2); }
 .sheet small { font: 400 0.875rem var(--font-text); color: var(--muted); }
 .sheet .choice { margin-bottom: var(--s2); padding: var(--s2) var(--s4); min-height: 3.25rem; border: 2px solid var(--line); border-radius: var(--s5) var(--s1); cursor: pointer; }
 .sheet .choice:has(:checked) { border-color: var(--store); background: color-mix(in oklab, var(--store) 12%, transparent); font-weight: 600; }

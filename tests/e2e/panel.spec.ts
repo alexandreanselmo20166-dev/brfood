@@ -125,6 +125,34 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await expect(page.getByLabel("Preço", { exact: true })).toHaveValue("14,00");
   await page.goto(panelUrl);
 
+  // Cores e letras: arrasta na paleta, ajusta o tamanho e confere na página do cliente.
+  const area = page.getByRole("slider", { name: "Tom de Cor da loja" });
+  await area.scrollIntoViewIfNeeded();
+  const box = (await area.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  const code = page.getByRole("group", { name: "Cor da loja" }).getByLabel("Código");
+  const before = await code.inputValue();
+  await page.mouse.click(box.x + box.width * 0.9, box.y + box.height * 0.6);
+  await expect(code).not.toHaveValue(before);
+  await code.fill("#5b1f6e");
+  await page.getByLabel("Escolher a cor das letras do topo").check();
+  await page.getByRole("group", { name: "Cor das letras do topo" }).getByLabel("Código").fill("#ffc21a");
+  await page.getByLabel("Escolher a cor das letras do cardápio").check();
+  await page.getByLabel(/Tamanho dos títulos/).fill("120");
+  await page.getByLabel(/Tamanho dos textos/).fill("110");
+  await accessible(page);
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST"),
+    page.getByRole("button", { name: "Salvar cores e letras" }).click(),
+  ]);
+  await area.scrollIntoViewIfNeeded();
+  await expect(page.getByRole('slider', { name: 'Matiz de Cor da loja' })).toHaveCSS('background-image', /linear-gradient/);
+  await customer.reload();
+  await expect(customer.locator(".store-hero")).toHaveCSS("color", "rgb(255, 194, 26)");
+  await expect(customer.locator(".store-hero")).toHaveCSS("background-color", "rgb(91, 31, 110)");
+  const size = () => customer.locator(".dish h3").first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  expect(await size()).toBeGreaterThan(36); // destaque a 100% fica em torno de 32px
+
+
   await page.getByRole("link", { name: "Ver pedidos" }).click();
   await expect(page.getByText("1x Marmita do dia (Média, Ovo frito)")).toBeVisible();
   await accessible(page);

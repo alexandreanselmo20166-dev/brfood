@@ -7,19 +7,20 @@ export type OptionGroup = { id: string; name: string; min: number; max: number; 
 export type Product = { id: string; name: string; description: string; priceCents: number; available: boolean; groups: OptionGroup[]; image?: string | null };
 export type StoreView = {
   slug: string; name: string; description: string; color: string | null; paused: boolean; logo?: string | null; cover?: string | null;
+  heroText?: string | null; textColor?: string | null; titleScale?: number; textScale?: number;
   minOrderCents: number; prepMinutes: number; phone: string | null; pixKey: string | null; fees: { maxMeters: number; cents: number }[];
   categories: { id: string; name: string; products: Product[] }[];
 };
 
 const SELECT =
-  "slug,name,description,logo_path,cover_path,theme_color,is_paused,min_order_cents,prep_time_minutes,phone,pix_key," +
+  "slug,name,description,logo_path,cover_path,theme_color,hero_text_color,text_color,title_scale,text_scale,is_paused,min_order_cents,prep_time_minutes,phone,pix_key," +
   "delivery_fee_tiers(max_distance_m,fee_cents)," +
   "menu_categories(id,name,position,active,products(id,name,description,image_path,price_cents,available,position," +
   "option_groups(id,name,min_select,max_select,price_rule,position,options(id,name,price_cents,available,position))))";
 
 type Positioned = { position: number };
 type Row = {
-  slug: string; name: string; description: string; theme_color: string | null; is_paused: boolean; logo_path?: string | null; cover_path?: string | null;
+  slug: string; name: string; description: string; theme_color: string | null; is_paused: boolean; hero_text_color?: string | null; text_color?: string | null; title_scale?: number; text_scale?: number; logo_path?: string | null; cover_path?: string | null;
   min_order_cents: number; prep_time_minutes: number; phone: string | null; pix_key: string | null;
   delivery_fee_tiers: { max_distance_m: number; fee_cents: number }[];
   menu_categories: (Positioned & {
@@ -39,6 +40,7 @@ const byPosition = <T extends Positioned>(list: T[]) => [...list].sort((a, b) =>
 export function toStoreView(row: Row, base = ""): StoreView {
   return {
     slug: row.slug, name: row.name, description: row.description, color: row.theme_color,
+    heroText: row.hero_text_color ?? null, textColor: row.text_color ?? null, titleScale: row.title_scale ?? 100, textScale: row.text_scale ?? 100,
     logo: imageUrl(base, row.logo_path ?? null), cover: imageUrl(base, row.cover_path ?? null),
     paused: row.is_paused, phone: row.phone, pixKey: row.pix_key, minOrderCents: row.min_order_cents, prepMinutes: row.prep_time_minutes,
     fees: [...row.delivery_fee_tiers]
