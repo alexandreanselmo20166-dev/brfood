@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Form, Link, redirect } from "react-router";
 import { PageHero } from "../components/PageHero";
+import { Sheet } from "../components/Sheet";
 import { StoreArt } from "../components/StoreArt";
 import { cloudflareContext } from "../lib/context";
 import { FormError, slugify, text } from "../lib/forms";
@@ -43,6 +44,7 @@ export default function PanelHome({ loaderData, actionData }: Route.ComponentPro
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const preview = slugify(address || name);
+  const [sheet, setSheet] = useState<boolean | null>(null);
   return (
     <>
       <PageHero seed="suas-lojas" title="Suas lojas">
@@ -60,16 +62,19 @@ export default function PanelHome({ loaderData, actionData }: Route.ComponentPro
             </li>
           ))}
         </ul>
-        <section className="block">
-          <h2>Nova loja</h2>
-          <Form method="post" className="form">
-            <label>Nome da loja<input name="nome" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
-            <label>Endereço do link (opcional)<input name="endereco" maxLength={60} placeholder="pizzaria-do-ze" value={address} onChange={(e) => setAddress(e.target.value)} /></label>
-            <p className="link-preview">O link ficará <strong>/loja/{preview || "nome-da-loja"}</strong></p>
-            {actionData?.error && <p className="error" role="alert">{actionData.error}</p>}
-            <button className="solid big">Criar loja</button>
-          </Form>
-        </section>
+        <button type="button" className="add-tile wide" onClick={() => setSheet(true)}>
+          <span aria-hidden="true">+</span>Nova loja
+        </button>
+        {sheet && (
+          <Sheet title="Nova loja" error={actionData?.error} onClose={() => setSheet(null)}>
+            <Form method="post" className="form">
+              <label className="headline">Nome da loja<input name="nome" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
+              <label>Endereço do link (opcional)<input name="endereco" maxLength={60} placeholder="pizzaria-do-ze" value={address} onChange={(e) => setAddress(e.target.value)} /></label>
+              <p className="link-preview">O link ficará <strong>/loja/{preview || "nome-da-loja"}</strong></p>
+              <button className="solid big">Criar loja</button>
+            </Form>
+          </Sheet>
+        )}
         <Form method="post">
           <button className="ghost" name="intent" value="sair">Sair</button>
         </Form>

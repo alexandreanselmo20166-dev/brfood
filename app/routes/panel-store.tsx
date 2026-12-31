@@ -1,7 +1,10 @@
 import { useState } from "react";
 import { Form, Link } from "react-router";
 import { StyleForm, type Style } from "../components/StyleForm";
-import { PageHero } from "../components/PageHero";
+import { Money } from "../components/Money";
+import { Sheet } from "../components/Sheet";
+import { StoreArt } from "../components/StoreArt";
+import { useSheet } from "../components/useSheet";
 import { ProductArt } from "../components/ProductArt";
 import { ExtraFields, SizeFields } from "../components/ExtraFields";
 import { ImageInput } from "../components/ImageInput";
@@ -23,7 +26,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const { store, isMember, isAdmin } = await loadStore(db, context.get(userContext).id, params.slug);
   const [fees, categories] = await Promise.all([
     db.from("delivery_fee_tiers").select("max_distance_m,fee_cents").eq("store_id", store.id).order("max_distance_m"),
-    db.from("menu_categories").select("id,name,products(id,name,price_cents,available,position,image_path)")
+    db.from("menu_categories").select("id,name,products(id,name,price_cents,available,position,image_path,option_groups(min_select,options(price_cents)))")
       .eq("store_id", store.id).order("position").order("name"),
   ]);
   if (fees.error) throw fees.error;
@@ -61,7 +64,6 @@ export async function action({ request, params, context }: Route.ActionArgs) {
           description: text(form, "descricao", "Descrição", 500, false),
           min_order_cents: money(form, "minimo", "Pedido mínimo"),
           prep_time_minutes: integer(form, "preparo", "Tempo de preparo", 1, 240),
-          is_paused: form.get("pausada") === "on",
         }).eq("id", store_id).select("id"));
       }
       case "taxa":
@@ -117,6 +119,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       case "disponivel":
         return check(await db.from("products").update({ available: form.get("valor") === "sim" })
           .eq("id", id).eq("store_id", store_id).select("id"));
+      case "pausar":
+        return check(await db.from("stores").update({ is_paused: form.get("valor") === "sim" }).eq("id", store_id).select("id"));
       case "publicar":
         return check(await db.rpc("review_store", { p_store: store_id, p_status: "approved", p_commission_bps: 0 }));
       default:
@@ -125,195 +129,276 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   });
 }
 
+/** Menor preço possível, contando as escolhas obrigatórias (como o cliente vê). */
+function fromPrice(p: { price_cents: number; option_groups: { min_select: number; options: { price_cents: number }[] }[] }) {
+  return p.option_groups.reduce((total, g) => {
+    const cheapest = g.options.map((o) => o.price_cents).sort((a, b) => a - b).slice(0, g.min_select);
+    return total + cheapest.reduce((sum, cents) => sum + cents, 0);
+  }, p.price_cents);
+}
+
+type Open =
+  | { kind: "capa" | "logo" | "estilo" | "dados" | "faixa" | "categoria" }
+  | { kind: "produto"; id: string; name: string }
+  | { kind: "taxa"; meters: number; cents: number };
+
 export default function PanelStore({ loaderData, actionData }: Route.ComponentProps) {
   const { base, store, isMember, isAdmin, fees, categories } = loaderData;
   const logo = imageUrl(base, store.logo_path);
   const cover = imageUrl(base, store.cover_path);
-  const [copied, setCopied] = useState(false);
-  // As cores mudam na tela na hora; só são gravadas ao salvar.
-  const [style, setStyle] = useState<Style>({
+  const saved: Style = {
     color: store.theme_color ?? "#1b3fb5", heroText: store.hero_text_color, textColor: store.text_color,
     titleScale: store.title_scale, textScale: store.text_scale,
-  });
-  const color = style.color;
+  };
+  const [sheet, setSheet] = useSheet<Open>(actionData);
+  const [draft, setDraft] = useState<Style>(saved);
+  const [copied, setCopied] = useState(false);
+  // Enquanto a paleta está aberta, a loja ao fundo mostra o que está sendo escolhido.
+  const style = sheet?.kind === "estilo" ? draft : saved;
   const published = store.status === "approved";
   const path = `/loja/${store.slug}`;
-  const steps = [
-    { done: categories.length > 0, label: "Criar uma categoria", href: "#cardapio" },
-    { done: categories.some((c) => c.products.length > 0), label: "Cadastrar um produto", href: "#cardapio" },
-    { done: fees.length > 0, label: "Definir a taxa de entrega", href: "#entrega" },
-    { done: !!store.phone, label: "Informar o WhatsApp", href: "#dados" },
-    { done: published, label: "Publicar", href: "#link" },
+  const openStyle = () => { setDraft(saved); setSheet({ kind: "estilo" }); };
+  const firstCategory = categories[0];
+  const steps: { done: boolean; label: string; open?: () => void }[] = [
+    { done: categories.length > 0, label: "Criar uma categoria", open: () => setSheet({ kind: "categoria" }) },
+    { done: categories.some((c) => c.products.length > 0), label: "Cadastrar um produto",
+      open: () => setSheet(firstCategory ? { kind: "produto", id: firstCategory.id, name: firstCategory.name } : { kind: "categoria" }) },
+    { done: fees.length > 0, label: "Definir a taxa de entrega", open: () => setSheet({ kind: "faixa" }) },
+    { done: !!store.phone, label: "Informar o WhatsApp", open: () => setSheet({ kind: "dados" }) },
+    { done: published, label: "Publicar" },
   ];
-  const done = steps.filter((s) => s.done).length;
+  const pending = steps.filter((step) => !step.done);
+  const close = () => setSheet(null);
+  const error = actionData?.error;
 
   return (
-    <div style={{ "--store": color, "--on-store": textOn(color) } as React.CSSProperties}>
-      <PageHero seed={store.slug} title={store.name} cover={cover}>
-        <span className={published ? "status" : "status closed"}>{published ? "no ar" : "ainda não publicada"}</span>
-        <p><Link className="hero-button" to="pedidos" relative="path">Ver pedidos</Link></p>
-      </PageHero>
-
-      {isMember && (
-        <nav className="cats" aria-label="Partes do cadastro">
-          <ul className="wrap">
-            <li><a href="#estilo">Cores e letras</a></li>
-            <li><a href="#aparencia">Imagens</a></li>
-            <li><a href="#cardapio">Cardápio</a></li>
-            <li><a href="#entrega">Entrega</a></li>
-            <li><a href="#dados">Dados da loja</a></li>
-          </ul>
-        </nav>
-      )}
-
-      <div className="wrap columns">
-        <div className="side">
-          <section className="ticket" id="link">
-            <h2>Seu link de delivery</h2>
-            {published ? (
-              <>
-                <p><a href={path}>{path}</a></p>
-                <button type="button" className="solid big" onClick={async () => {
-                  await navigator.clipboard.writeText(new URL(path, location.origin).href);
-                  setCopied(true);
-                }}>{copied ? "Link copiado" : "Copiar link"}</button>
-              </>
-            ) : (
-              <>
-                <p>A loja ainda não está no ar.{!isAdmin && " Avise o administrador quando o cardápio estiver pronto."}</p>
-                {isAdmin && <Form method="post"><button className="solid big" name="intent" value="publicar">Publicar loja</button></Form>}
-              </>
-            )}
-          </section>
-          {isMember && done < steps.length && (
-            <section className="block">
-              <h2>Falta pouco</h2>
-              <progress max={steps.length} value={done} aria-label="Preparação da loja" />
-              <p className="note">{done} de {steps.length} passos prontos</p>
-              <ol className="steps">
-                {steps.map((s) => (
-                  <li key={s.label} data-done={s.done || undefined}><a href={s.href}>{s.label}</a>{s.done && <span className="sr-only"> (feito)</span>}</li>
-                ))}
-              </ol>
-            </section>
+    <div className="editor-page" data-text={style.textColor ? "" : undefined} style={{
+      "--store": style.color, "--on-store": textOn(style.color),
+      ...(style.heroText && { "--hero-text": style.heroText }),
+      ...(style.textColor && { "--text-custom": style.textColor }),
+      "--title-scale": style.titleScale / 100, "--text-scale": style.textScale / 100,
+    } as React.CSSProperties}>
+      <header className="store-hero canvas">
+        <div className="canvas-art">
+          {cover ? <img className="mural" src={cover} alt="Capa atual" /> : <StoreArt seed={store.slug} cols={8} rows={8} className="mural" />}
+          {isMember && <button type="button" className="pill on-art" onClick={() => setSheet({ kind: "capa" })}>Trocar capa</button>}
+        </div>
+        <div className="hero-panel">
+          <p className={published && !store.is_paused ? "status" : "status closed"}>
+            {!published ? "ainda não publicada" : store.is_paused ? "pedidos pausados" : "no ar"}
+          </p>
+          {isMember && (
+            <button type="button" className="logo-slot" onClick={() => setSheet({ kind: "logo" })}>
+              {logo ? <img className="logo" src={logo} alt="" /> : <span aria-hidden="true">+</span>}
+              <span>{logo ? "Trocar logo" : "Colocar logo"}</span>
+            </button>
+          )}
+          <h1 style={{ "--chars": Math.max(...store.name.split(" ").map((w) => w.length), 5) } as React.CSSProperties}>{store.name}</h1>
+          {store.description && <p className="tagline">{store.description}</p>}
+          {isMember && (
+            <div className="pills">
+              <button type="button" className="pill" onClick={openStyle}>Cores e letras</button>
+              <button type="button" className="pill" onClick={() => setSheet({ kind: "dados" })}>Editar informações</button>
+            </div>
           )}
         </div>
+      </header>
 
-        <div className="stack">
-          {actionData?.error && <p className="error toast" role="alert">{actionData.error}</p>}
-          {actionData && !actionData.error && <p className="saved toast" role="status">Salvo</p>}
-          {!isMember ? <p>Só a equipe da loja altera os dados e o cardápio.</p> : (
-            <>
-          <section className="block" id="estilo">
-            <h2>Cores e letras</h2>
-            <StyleForm name={store.name} value={style} onChange={setStyle} />
+      <div className="wrap editor-body">
+        {error && !sheet && <p className="error toast" role="alert">{error}</p>}
+        {!isMember && <p>Só a equipe da loja altera os dados e o cardápio.</p>}
+
+        {isMember && pending.length > 0 && (
+          <section aria-label="Falta pouco">
+            <p className="note">Falta pouco: {steps.length - pending.length} de {steps.length} passos prontos</p>
+            <ul className="todo">
+              {pending.map((step) => (
+                <li key={step.label}>
+                  {step.open ? <button type="button" className="pill" onClick={step.open}>{step.label}</button> : <span className="pill">{step.label}</span>}
+                </li>
+              ))}
+            </ul>
           </section>
+        )}
 
-          <section className="block" id="aparencia">
-            <h2>Imagens da loja</h2>
-            <p className="note">Sem imagem, a página usa os azulejos.</p>
-            {([["logo", "Logo da loja", logo, 600], ["capa", "Capa (fundo do topo)", cover, 1600]] as const).map(([intent, label, current, maxSide]) => (
-              <div key={intent} className="shelf">
-                <Form method="post" encType="multipart/form-data" className="form" preventScrollReset key={current}>
-                  <ImageInput name="imagem" label={label} current={current} maxSide={maxSide} required />
-                  <button className="solid" name="intent" value={intent}>Salvar {intent}</button>
-                </Form>
-                {current && (
-                  <Form method="post" preventScrollReset>
-                    <button className="ghost" name="intent" value={`remover-${intent}`}>Remover {intent}</button>
-                  </Form>
-                )}
-              </div>
-            ))}
-          </section>
-
-          <section className="block" id="cardapio">
-            <h2>Cardápio</h2>
-            {categories.length === 0 && <p>Para cadastrar um produto, crie primeiro uma categoria, como “Lanches” ou “Bebidas”.</p>}
+        {isMember && (
+          <>
             {categories.map((category) => (
-              <div key={category.id} className="shelf">
-                <h3>{category.name}</h3>
-                <ul className="rows products">
+              <section key={category.id} aria-labelledby={`c-${category.id}`}>
+                <h2 id={`c-${category.id}`}>{category.name}</h2>
+                <ul className="menu">
                   {[...category.products].sort((a, b) => a.position - b.position || a.name.localeCompare(b.name)).map((p) => (
-                    <li key={p.id} data-sold-out={!p.available || undefined}>
+                    <li key={p.id} className="dish" data-sold-out={!p.available || undefined}>
                       <ProductArt name={p.name} category={category.name} image={imageUrl(base, p.image_path)} />
-                      <Link to={`produto/${p.id}`} relative="path" className="cover">{p.name}</Link>
-                      <span>{p.price_cents > 0 ? formatBRL(p.price_cents) : "preço por opção"}</span>
-                      <Form method="post" preventScrollReset>
+                      <div className="dish-text">
+                        <h3><Link to={`produto/${p.id}`} relative="path" className="cover">{p.name}</Link></h3>
+                        <strong>{fromPrice(p) > p.price_cents && <small>a partir de </small>}{formatBRL(fromPrice(p))}</strong>
+                      </div>
+                      <Form method="post" preventScrollReset className="sold">
                         <input type="hidden" name="id" value={p.id} />
                         <input type="hidden" name="valor" value={p.available ? "nao" : "sim"} />
-                        <button className="ghost" name="intent" value="disponivel" aria-label={`${p.available ? "Marcar como esgotado" : "Voltar a vender"}: ${p.name}`}>
+                        <button className="pill" name="intent" value="disponivel" aria-label={`${p.available ? "Marcar como esgotado" : "Voltar a vender"}: ${p.name}`}>
                           {p.available ? "Esgotar" : "Voltar a vender"}
                         </button>
                       </Form>
                     </li>
                   ))}
+                  <li>
+                    <button type="button" className="add-tile" onClick={() => setSheet({ kind: "produto", id: category.id, name: category.name })}>
+                      <span aria-hidden="true">+</span>Novo produto em {category.name}
+                    </button>
+                  </li>
                 </ul>
-                <details open={category.products.length === 0 || undefined}>
-                  <summary className="solid">+ Adicionar produto em {category.name}</summary>
-                  <Form method="post" encType="multipart/form-data" className="form" preventScrollReset key={category.products.length}>
-                    <input type="hidden" name="categoria" value={category.id} />
-                    <label>Nome do produto<input name="nome" required maxLength={100} /></label>
-                    <label>Descrição<input name="descricao" maxLength={500} /></label>
-                    <label>Preço<input name="preco" inputMode="decimal" placeholder="0,00" /></label>
-                    <p className="note">Com tamanhos, deixe o preço em branco.</p>
-                    <SizeFields />
-                    <ImageInput name="foto" label="Foto do produto (opcional)" maxSide={1200} />
-                    <ExtraFields />
-                    <button className="solid" name="intent" value="produto">Adicionar produto</button>
-                  </Form>
-                </details>
                 {category.products.length === 0 && (
                   <Form method="post" preventScrollReset>
                     <input type="hidden" name="id" value={category.id} />
-                    <button className="ghost" name="intent" value="apagar-categoria">Excluir categoria</button>
+                    <button className="link-button" name="intent" value="apagar-categoria">Excluir categoria {category.name}</button>
                   </Form>
                 )}
-              </div>
+              </section>
             ))}
-            <Form method="post" className="form" preventScrollReset key={categories.length}>
-              <label>Nova categoria<input name="nome" required maxLength={60} placeholder="Pizzas, marmitas, doces, bebidas" /></label>
-              <button className="solid" name="intent" value="categoria">Criar categoria</button>
-            </Form>
-          </section>
+            <button type="button" className="add-tile wide" onClick={() => setSheet({ kind: "categoria" })}>
+              <span aria-hidden="true">+</span>Nova categoria
+            </button>
 
-          <section className="block" id="entrega">
-            <h2>Taxas de entrega</h2>
-            <ul className="rows">
-              {fees.map((f) => (
-                <li key={f.max_distance_m}>
-                  <span>Até {f.max_distance_m / 1000} km: {formatBRL(f.fee_cents)}</span>
-                  <Form method="post" preventScrollReset>
-                    <input type="hidden" name="id" value={f.max_distance_m} />
-                    <button className="ghost" name="intent" value="apagar-taxa">Excluir</button>
-                  </Form>
-                </li>
-              ))}
-            </ul>
-            <Form method="post" className="form" preventScrollReset key={fees.length}>
-              <label>Até quantos km<input name="km" required inputMode="numeric" /></label>
-              <label>Taxa<input name="valor" required inputMode="decimal" placeholder="0,00" /></label>
-              <button className="solid" name="intent" value="taxa">Salvar taxa</button>
-            </Form>
-          </section>
+            <section aria-labelledby="entrega">
+              <h2 id="entrega">Entrega</h2>
+              <ul className="stamps">
+                {fees.map((f) => (
+                  <li key={f.max_distance_m}>
+                    <button type="button" className="stamp" onClick={() => setSheet({ kind: "taxa", meters: f.max_distance_m, cents: f.fee_cents })}>
+                      <small>até {f.max_distance_m / 1000} km</small><strong>{formatBRL(f.fee_cents)}</strong>
+                    </button>
+                  </li>
+                ))}
+                <li><button type="button" className="stamp empty" onClick={() => setSheet({ kind: "faixa" })}><span aria-hidden="true">+</span>Nova distância</button></li>
+              </ul>
+            </section>
 
-          <section className="block" id="dados">
-            <h2>Dados da loja</h2>
-            <Form method="post" className="form" preventScrollReset key={store.id}>
-              <label>Nome<input name="nome" required maxLength={80} defaultValue={store.name} /></label>
-              <label>Descrição<input name="descricao" maxLength={500} defaultValue={store.description} /></label>
-              <label>WhatsApp que recebe os pedidos<input name="whatsapp" inputMode="tel" maxLength={20} placeholder="11 99999-0000" defaultValue={store.phone ?? ""} /></label>
-              <label>Chave Pix (opcional)<input name="pix" maxLength={140} defaultValue={store.pix_key ?? ""} /></label>
-              <label>Pedido mínimo<input name="minimo" inputMode="decimal" defaultValue={moneyInput(store.min_order_cents)} /></label>
-              <label>Tempo de preparo (minutos)<input name="preparo" inputMode="numeric" defaultValue={store.prep_time_minutes} /></label>
-              <label className="choice"><input name="pausada" type="checkbox" defaultChecked={store.is_paused} />Pausar pedidos (loja fechada)</label>
-              <button className="solid big" name="intent" value="loja">Salvar dados</button>
-            </Form>
-          </section>
-            </>
-          )}
-        </div>
+            <section aria-labelledby="funcionamento">
+              <h2 id="funcionamento">Como sua loja funciona</h2>
+              <ul className="stamps">
+                {([
+                  ["WhatsApp", store.phone ?? "não informado"], ["Chave Pix", store.pix_key ?? "não informada"],
+                  ["Pedido mínimo", store.min_order_cents ? formatBRL(store.min_order_cents) : "sem mínimo"], ["Preparo", `${store.prep_time_minutes} min`],
+                ] as const).map(([label, value]) => (
+                  <li key={label}><button type="button" className="stamp" onClick={() => setSheet({ kind: "dados" })}><small>{label}</small><strong>{value}</strong></button></li>
+                ))}
+              </ul>
+              <Form method="post" preventScrollReset className="switch-row">
+                <input type="hidden" name="valor" value={store.is_paused ? "nao" : "sim"} />
+                <span>Receber pedidos</span>
+                <button className="switch" role="switch" aria-checked={!store.is_paused} aria-label="Receber pedidos" name="intent" value="pausar" />
+              </Form>
+            </section>
+          </>
+        )}
       </div>
+
+      <nav className="dock" aria-label="Ações da loja">
+        <Link className="pill" to="pedidos" relative="path">Ver pedidos</Link>
+        {published ? (
+          <>
+            <a className="pill" href={path}>Ver loja</a>
+            <button type="button" className="pill strong" onClick={async () => {
+              await navigator.clipboard.writeText(new URL(path, location.origin).href);
+              setCopied(true);
+            }}>{copied ? "Link copiado" : "Copiar link"}</button>
+          </>
+        ) : isAdmin ? (
+          <Form method="post"><button className="pill strong" name="intent" value="publicar">Publicar loja</button></Form>
+        ) : <span className="note">Avise o administrador para publicar.</span>}
+      </nav>
+      {actionData && !error && !sheet && <p key={JSON.stringify([store, categories, fees])} className="flash" role="status">Salvo</p>}
+
+      {(sheet?.kind === "capa" || sheet?.kind === "logo") && (
+        <Sheet title={sheet.kind === "capa" ? "Capa da loja" : "Logo da loja"} error={error} onClose={close}>
+          <Form method="post" encType="multipart/form-data" className="form" preventScrollReset>
+            <ImageInput name="imagem" label={sheet.kind === "capa" ? "Capa (fundo do topo)" : "Logo da loja"} current={sheet.kind === "capa" ? cover : logo} maxSide={sheet.kind === "capa" ? 1600 : 600} required />
+            <button className="solid big" name="intent" value={sheet.kind}>Salvar {sheet.kind}</button>
+          </Form>
+          {(sheet.kind === "capa" ? cover : logo) && (
+            <Form method="post" preventScrollReset>
+              <button className="link-button" name="intent" value={`remover-${sheet.kind}`}>Remover {sheet.kind}</button>
+            </Form>
+          )}
+        </Sheet>
+      )}
+      {sheet?.kind === "estilo" && (
+        <Sheet title="Cores e letras" error={error} onClose={close}>
+          <StyleForm name={store.name} value={draft} onChange={setDraft} />
+        </Sheet>
+      )}
+      {sheet?.kind === "categoria" && (
+        <Sheet title="Nova categoria" error={error} onClose={close}>
+          <Form method="post" className="form" preventScrollReset>
+            <label className="headline">Nome da categoria<input name="nome" required maxLength={60} placeholder="Açaís, pizzas, bebidas" /></label>
+            <button className="solid big" name="intent" value="categoria">Criar categoria</button>
+          </Form>
+        </Sheet>
+      )}
+      {sheet?.kind === "produto" && (
+        <Sheet title={`Novo produto em ${sheet.name}`} error={error} onClose={close}>
+          <NewProduct category={sheet.id} />
+        </Sheet>
+      )}
+      {sheet?.kind === "faixa" && (
+        <Sheet title="Nova distância de entrega" error={error} onClose={close}>
+          <Form method="post" className="form" preventScrollReset>
+            <label className="headline">Até quantos km<input name="km" required inputMode="numeric" placeholder="3" /></label>
+            <Money label="Taxa" name="valor" required />
+            <button className="solid big" name="intent" value="taxa">Salvar taxa</button>
+          </Form>
+        </Sheet>
+      )}
+      {sheet?.kind === "taxa" && (
+        <Sheet title={`Entrega até ${sheet.meters / 1000} km`} error={error} onClose={close}>
+          <Form method="post" className="form" preventScrollReset>
+            <input type="hidden" name="km" value={sheet.meters / 1000} />
+            <Money label="Taxa" name="valor" value={moneyInput(sheet.cents)} required />
+            <button className="solid big" name="intent" value="taxa">Salvar taxa</button>
+          </Form>
+          <Form method="post" preventScrollReset>
+            <input type="hidden" name="id" value={sheet.meters} />
+            <button className="link-button" name="intent" value="apagar-taxa">Excluir esta distância</button>
+          </Form>
+        </Sheet>
+      )}
+      {sheet?.kind === "dados" && (
+        <Sheet title="Informações da loja" error={error} onClose={close}>
+          <Form method="post" className="form" preventScrollReset>
+            <label className="headline">Nome<input name="nome" required maxLength={80} defaultValue={store.name} /></label>
+            <label>Descrição<input name="descricao" maxLength={500} defaultValue={store.description} /></label>
+            <label>WhatsApp que recebe os pedidos<input name="whatsapp" inputMode="tel" maxLength={20} placeholder="11 99999-0000" defaultValue={store.phone ?? ""} /></label>
+            <label>Chave Pix (opcional)<input name="pix" maxLength={140} defaultValue={store.pix_key ?? ""} /></label>
+            <Money label="Pedido mínimo" name="minimo" value={moneyInput(store.min_order_cents)} />
+            <label>Tempo de preparo (minutos)<input name="preparo" inputMode="numeric" defaultValue={store.prep_time_minutes} /></label>
+            <button className="solid big" name="intent" value="loja">Salvar dados</button>
+          </Form>
+        </Sheet>
+      )}
     </div>
+  );
+}
+
+/** Foto, nome e preço primeiro; tamanhos e adicionais só se a pessoa pedir. */
+function NewProduct({ category }: { category: string }) {
+  const [sizes, setSizes] = useState(false);
+  const [extras, setExtras] = useState(false);
+  return (
+    <Form method="post" encType="multipart/form-data" className="form" preventScrollReset>
+      <input type="hidden" name="categoria" value={category} />
+      <ImageInput name="foto" label="Foto do produto (opcional)" maxSide={1200} />
+      <label className="headline">Nome do produto<input name="nome" required maxLength={100} placeholder="Açaí da casa" /></label>
+      <label>Descrição<input name="descricao" maxLength={500} placeholder="O que vem nele" /></label>
+      {!sizes && <Money label="Preço" name="preco" />}
+      <div className="pills">
+        <button type="button" className="pill" aria-pressed={sizes} onClick={() => setSizes(!sizes)}>Tem tamanhos</button>
+        <button type="button" className="pill" aria-pressed={extras} onClick={() => setExtras(!extras)}>Tem adicionais</button>
+      </div>
+      {sizes && <SizeFields />}
+      {extras && <ExtraFields />}
+      <button className="solid big" name="intent" value="produto">Adicionar produto</button>
+    </Form>
   );
 }

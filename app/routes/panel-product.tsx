@@ -1,5 +1,7 @@
 import { Form, Link, redirect } from "react-router";
-import { PageHero } from "../components/PageHero";
+import { Money } from "../components/Money";
+import { Sheet } from "../components/Sheet";
+import { useSheet } from "../components/useSheet";
 import { ProductArt } from "../components/ProductArt";
 import { ExtraFields, SizeFields } from "../components/ExtraFields";
 import { ImageInput } from "../components/ImageInput";
@@ -110,132 +112,162 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   });
 }
 
-/** Opções com valor editável na própria linha. */
-function PriceList({ options, size = false }: { options: { id: string; name: string; price_cents: number; position: number }[]; size?: boolean }) {
+type Option = { id: string; name: string; price_cents: number };
+type Open =
+  | { kind: "info" | "foto" | "tamanhos" | "adicionais" | "grupo" | "apagar" }
+  | { kind: "opcao"; groupId: string; groupName: string }
+  | { kind: "valor"; option: Option; size: boolean };
+
+/** Cada opção é um selo com o valor: tocar abre para mudar ou excluir. */
+function Stamps({ options, plus, onPick, onAdd, sum = false }:
+  { options: Option[]; plus: string; onPick: (o: Option) => void; onAdd: () => void; sum?: boolean }) {
   return (
-    <ul className="rows prices">
+    <ul className="stamps">
       {[...options].sort((a, b) => a.price_cents - b.price_cents).map((o) => (
-        <li key={`${o.id}-${o.price_cents}`}>
-          <Form method="post" preventScrollReset>
-            <input type="hidden" name="id" value={o.id} />
-            {size && <input type="hidden" name="tamanho" value="sim" />}
-            <label>{o.name}<input name="preco" inputMode="decimal" required defaultValue={moneyInput(o.price_cents)} /></label>
-            <button className="ghost" name="intent" value="preco-opcao" aria-label={`Salvar valor: ${o.name}`}>Salvar</button>
-            <button className="ghost" name="intent" value="apagar-opcao" aria-label={`Excluir ${o.name}`}>Excluir</button>
-          </Form>
+        <li key={o.id}>
+          <button type="button" className="stamp" onClick={() => onPick(o)}>
+            <small>{o.name}</small><strong>{sum && "+ "}{formatBRL(o.price_cents)}</strong>
+          </button>
         </li>
       ))}
+      <li><button type="button" className="stamp empty" onClick={onAdd}><span aria-hidden="true">+</span>{plus}</button></li>
     </ul>
   );
 }
 
 export default function PanelProduct({ loaderData, actionData }: Route.ComponentProps) {
   const { slug, product, image } = loaderData;
-  const optionCount = product.option_groups.reduce((n, g) => n + g.options.length, 0);
+  const [sheet, setSheet] = useSheet<Open>(actionData);
   const sizes = product.option_groups.find((g) => g.name === "Tamanho" && g.price_rule === "sum");
   const extras = product.option_groups.find((g) => g.name === "Adicionais" && g.price_rule === "sum");
   const others = product.option_groups.filter((g) => g !== sizes && g !== extras).sort((a, b) => a.position - b.position);
+  const bySize = !!sizes && product.price_cents === 0;
+  const close = () => setSheet(null);
+  const error = actionData?.error;
+  const pickSize = (option: Option) => setSheet({ kind: "valor", option, size: true });
+  const pick = (option: Option) => setSheet({ kind: "valor", option, size: false });
 
   return (
-    <>
-      <PageHero seed={product.name} title={product.name}>
-        <p><Link className="hero-button" to={`/painel/${slug}`}>Voltar para a loja</Link></p>
-      </PageHero>
-      <div className="wrap columns">
-      <div className="side">
-        <div className="preview">
+    <div className="editor-page">
+      <div className="product-canvas">
+        <div className="canvas-art">
           <ProductArt name={product.name} category="" image={image} />
-          {!image && <p className="note">Sem foto, o cliente vê esta ilustração.</p>}
+          <button type="button" className="pill on-art" onClick={() => setSheet({ kind: "foto" })}>{image ? "Trocar foto" : "Colocar foto"}</button>
         </div>
-        <div className="block">
-          <Form method="post" encType="multipart/form-data" className="form" key={product.image_path}>
-            <ImageInput name="foto" label="Foto do produto" maxSide={1200} required />
-            <button className="solid" name="intent" value="foto">Salvar foto</button>
-          </Form>
-          {image && <Form method="post"><button className="ghost" name="intent" value="remover-foto">Remover foto</button></Form>}
+        <div className="wrap product-head">
+          <Link className="link-button" to={`/painel/${slug}`}>Voltar para a loja</Link>
+          <h1>{product.name}</h1>
+          {product.description && <p className="lede">{product.description}</p>}
+          <p className="price-tag">{bySize ? "Preço por tamanho" : formatBRL(product.price_cents)}</p>
+          <button type="button" className="pill" onClick={() => setSheet({ kind: "info" })}>Editar nome e preço</button>
         </div>
       </div>
-      <div className="stack">
-      {actionData?.error && <p className="error toast" role="alert">{actionData.error}</p>}
-      {actionData && !actionData.error && <p className="saved toast" role="status">Salvo</p>}
-      <Form method="post" className="form block" key={product.id}>
-        <label>Nome<input name="nome" required maxLength={100} defaultValue={product.name} /></label>
-        <label>Descrição<input name="descricao" maxLength={500} defaultValue={product.description} /></label>
-        {sizes && product.price_cents === 0
-          ? <><input type="hidden" name="preco" value={moneyInput(product.price_cents)} /><p className="note">O preço deste produto é definido por tamanho, logo abaixo.</p></>
-          : <label>Preço<input name="preco" inputMode="decimal" defaultValue={moneyInput(product.price_cents)} /></label>}
-        <button className="solid" name="intent" value="produto">Salvar produto</button>
-      </Form>
 
-      <section className="block">
-        <h2>Tamanhos</h2>
-        {sizes && <PriceList options={sizes.options} size />}
-        <Form method="post" className="form" preventScrollReset key={`tamanhos-${optionCount}`}>
-          <SizeFields legend={sizes ? "Novos tamanhos" : "Criar tamanhos"} />
-          <button className="solid" name="intent" value="tamanhos">Salvar tamanhos</button>
-        </Form>
-      </section>
-
-      <Form method="post" className="form block" preventScrollReset key={`adicionais-${optionCount}`}>
-        <h2>Adicionais</h2>
-        {extras && <p className="note">Já cadastrados: altere o valor ou exclua abaixo.</p>}
-        <ExtraFields />
-        <button className="solid" name="intent" value="adicionais">Salvar adicionais</button>
-      </Form>
-
-      {extras && <section className="block"><h3>Valores dos adicionais</h3><PriceList options={extras.options} /></section>}
-
-      <h2>Outras escolhas do cliente</h2>
-      <p className="note">Use para sabores, ponto da carne ou acompanhamentos.</p>
-      {others.map((group) => (
-        <section key={group.id} className="block">
-          <h3>{group.name}</h3>
-          <p className="note">De {group.min_select} a {group.max_select}, {RULES[group.price_rule as keyof typeof RULES]}.</p>
-          <ul className="rows">
-            {group.options.map((o) => (
-              <li key={o.id}>
-                <span>{o.name}: {formatBRL(o.price_cents)}</span>
-                <Form method="post" preventScrollReset>
-                  <input type="hidden" name="id" value={o.id} />
-                  <button className="ghost" name="intent" value="apagar-opcao" aria-label={`Excluir ${o.name}`}>Excluir</button>
-                </Form>
-              </li>
-            ))}
-          </ul>
-          <Form method="post" className="form" preventScrollReset key={group.options.length}>
-            <input type="hidden" name="id" value={group.id} />
-            <label>Nova opção em {group.name}<input name="nome" required maxLength={60} /></label>
-            <label>Preço em {group.name}<input name="preco" required inputMode="decimal" defaultValue="0,00" /></label>
-            <button className="solid" name="intent" value="opcao">Adicionar opção em {group.name}</button>
-          </Form>
-          <Form method="post" preventScrollReset>
-            <input type="hidden" name="id" value={group.id} />
-            <button className="ghost" name="intent" value="apagar-grupo">Excluir grupo {group.name}</button>
-          </Form>
+      <div className="wrap editor-body">
+        {error && !sheet && <p className="error toast" role="alert">{error}</p>}
+        <section aria-labelledby="tamanhos">
+          <h2 id="tamanhos">Tamanhos</h2>
+          <Stamps options={sizes?.options ?? []} plus="Novo tamanho" onPick={pickSize} onAdd={() => setSheet({ kind: "tamanhos" })} />
         </section>
-      ))}
-
-      <Form method="post" className="form block" preventScrollReset key={product.option_groups.length}>
-        <h3>Novo grupo</h3>
-        <label>Nome do grupo<input name="nome" required maxLength={60} placeholder="Sabores, ponto da carne, acompanhamento" /></label>
-        <label>Mínimo de escolhas<input name="min" inputMode="numeric" defaultValue="0" /></label>
-        <label>Máximo de escolhas<input name="max" inputMode="numeric" defaultValue="1" /></label>
-        <label>Como cobrar
-          <select name="regra" defaultValue="sum">
-            <option value="sum">Somar cada escolha (adicionais)</option>
-            <option value="max">Cobrar só a mais cara (meio a meio)</option>
-            <option value="avg">Cobrar a média (meio a meio)</option>
-          </select>
-        </label>
-        <button className="solid" name="intent" value="grupo">Criar grupo</button>
-      </Form>
-
-      <details className="danger">
-        <summary>Excluir este produto</summary>
-        <Form method="post"><button className="ghost" name="intent" value="apagar-produto">Excluir {product.name} de vez</button></Form>
-      </details>
+        <section aria-labelledby="adicionais">
+          <h2 id="adicionais">Adicionais</h2>
+          <Stamps options={extras?.options ?? []} plus="Novo adicional" onPick={pick} onAdd={() => setSheet({ kind: "adicionais" })} sum />
+        </section>
+        {others.map((group) => (
+          <section key={group.id} aria-labelledby={group.id}>
+            <h2 id={group.id}>{group.name}</h2>
+            <p className="note">De {group.min_select} a {group.max_select}, {RULES[group.price_rule as keyof typeof RULES]}.</p>
+            <Stamps options={group.options} plus={`Nova opção em ${group.name}`} onPick={pick}
+              onAdd={() => setSheet({ kind: "opcao", groupId: group.id, groupName: group.name })} />
+            <Form method="post" preventScrollReset>
+              <input type="hidden" name="id" value={group.id} />
+              <button className="link-button" name="intent" value="apagar-grupo">Excluir grupo {group.name}</button>
+            </Form>
+          </section>
+        ))}
+        <button type="button" className="add-tile wide" onClick={() => setSheet({ kind: "grupo" })}>
+          <span aria-hidden="true">+</span>Outra escolha (sabores, ponto, acompanhamento)
+        </button>
+        <button type="button" className="link-button" onClick={() => setSheet({ kind: "apagar" })}>Excluir este produto</button>
       </div>
-      </div>
-    </>
+      {actionData && !error && !sheet && <p key={JSON.stringify(product)} className="flash" role="status">Salvo</p>}
+
+      {sheet?.kind === "foto" && (
+        <Sheet title="Foto do produto" error={error} onClose={close}>
+          <Form method="post" encType="multipart/form-data" className="form">
+            <ImageInput name="foto" label="Foto do produto" current={image} maxSide={1200} required />
+            <button className="solid big" name="intent" value="foto">Salvar foto</button>
+          </Form>
+          {image && <Form method="post"><button className="link-button" name="intent" value="remover-foto">Remover foto</button></Form>}
+        </Sheet>
+      )}
+      {sheet?.kind === "info" && (
+        <Sheet title="Nome e preço" error={error} onClose={close}>
+          <Form method="post" className="form">
+            <label className="headline">Nome<input name="nome" required maxLength={100} defaultValue={product.name} /></label>
+            <label>Descrição<input name="descricao" maxLength={500} defaultValue={product.description} /></label>
+            {bySize
+              ? <><input type="hidden" name="preco" value={moneyInput(product.price_cents)} /><p className="note">O preço deste produto é definido por tamanho.</p></>
+              : <Money label="Preço" name="preco" value={moneyInput(product.price_cents)} />}
+            <button className="solid big" name="intent" value="produto">Salvar produto</button>
+          </Form>
+        </Sheet>
+      )}
+      {(sheet?.kind === "tamanhos" || sheet?.kind === "adicionais") && (
+        <Sheet title={sheet.kind === "tamanhos" ? "Novos tamanhos" : "Novos adicionais"} error={error} onClose={close}>
+          <Form method="post" className="form">
+            {sheet.kind === "tamanhos" ? <SizeFields legend="Tamanhos" /> : <ExtraFields />}
+            <button className="solid big" name="intent" value={sheet.kind}>Salvar {sheet.kind}</button>
+          </Form>
+        </Sheet>
+      )}
+      {sheet?.kind === "valor" && (
+        <Sheet title={sheet.option.name} error={error} onClose={close}>
+          <Form method="post" className="form">
+            <input type="hidden" name="id" value={sheet.option.id} />
+            {sheet.size && <input type="hidden" name="tamanho" value="sim" />}
+            <Money label="Valor" name="preco" value={moneyInput(sheet.option.price_cents)} required />
+            <button className="solid big" name="intent" value="preco-opcao">Salvar valor</button>
+          </Form>
+          <Form method="post">
+            <input type="hidden" name="id" value={sheet.option.id} />
+            <button className="link-button" name="intent" value="apagar-opcao">Excluir {sheet.option.name}</button>
+          </Form>
+        </Sheet>
+      )}
+      {sheet?.kind === "opcao" && (
+        <Sheet title={`Nova opção em ${sheet.groupName}`} error={error} onClose={close}>
+          <Form method="post" className="form">
+            <input type="hidden" name="id" value={sheet.groupId} />
+            <label className="headline">Nome<input name="nome" required maxLength={60} /></label>
+            <Money label="Valor" name="preco" value="0,00" required />
+            <button className="solid big" name="intent" value="opcao">Adicionar opção</button>
+          </Form>
+        </Sheet>
+      )}
+      {sheet?.kind === "grupo" && (
+        <Sheet title="Outra escolha do cliente" error={error} onClose={close}>
+          <Form method="post" className="form">
+            <label className="headline">Nome do grupo<input name="nome" required maxLength={60} placeholder="Sabores" /></label>
+            <label>Mínimo de escolhas<input name="min" inputMode="numeric" defaultValue="0" /></label>
+            <label>Máximo de escolhas<input name="max" inputMode="numeric" defaultValue="1" /></label>
+            <label>Como cobrar
+              <select name="regra" defaultValue="sum">
+                <option value="sum">Somar cada escolha</option>
+                <option value="max">Cobrar só a mais cara (meio a meio)</option>
+                <option value="avg">Cobrar a média (meio a meio)</option>
+              </select>
+            </label>
+            <button className="solid big" name="intent" value="grupo">Criar grupo</button>
+          </Form>
+        </Sheet>
+      )}
+      {sheet?.kind === "apagar" && (
+        <Sheet title="Excluir este produto?" error={error} onClose={close}>
+          <p>{product.name} sai do cardápio de vez.</p>
+          <Form method="post" className="form"><button className="solid big" name="intent" value="apagar-produto">Excluir {product.name}</button></Form>
+        </Sheet>
+      )}
+    </div>
   );
 }

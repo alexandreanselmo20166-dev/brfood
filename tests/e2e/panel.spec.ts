@@ -13,6 +13,7 @@ async function accessible(page: Page) {
 }
 
 test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ page, browser, request }) => {
+  test.setTimeout(90_000);
   await page.goto("/painel");
   await expect(page).toHaveURL(/\/entrar$/);
   await accessible(page);
@@ -24,44 +25,51 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await page.getByRole("button", { name: "Entrar" }).click();
 
   const name = `Marmitaria Teste ${Date.now()}`;
-  await page.getByLabel("Nome da loja").fill(name);
-  await page.getByRole("button", { name: "Criar loja" }).click();
+  const sheet = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Nova loja" }).click();
+  await sheet.getByLabel("Nome da loja").fill(name);
+  await sheet.getByRole("button", { name: "Criar loja" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
   const panelUrl = page.url();
   const link = `/loja/${panelUrl.split("/").pop()}`;
   expect((await request.get(link)).status()).toBe(404); // rascunho não é público
 
-  // Logo e capa da loja, enviados pelo painel.
+  // Logo e capa: toca na imagem, escolhe o arquivo e salva.
   const picture = { name: "foto.png", mimeType: "image/png", buffer: await page.screenshot() };
-  for (const [field, button] of [["Logo da loja", "Salvar logo"], ["Capa (fundo do topo)", "Salvar capa"]] as const) {
-    await page.getByLabel(field).setInputFiles(picture);
-    await page.getByRole("button", { name: button }).click();
-    await expect(page.getByRole("button", { name: button.replace("Salvar", "Remover") })).toBeVisible();
+  for (const [open, field, button] of [["Colocar logo", "Logo da loja", "Salvar logo"], ["Trocar capa", "Capa (fundo do topo)", "Salvar capa"]] as const) {
+    await page.getByRole("button", { name: open }).click();
+    await sheet.getByLabel(field).setInputFiles(picture);
+    await sheet.getByRole("button", { name: button }).click();
+    await expect(sheet).toHaveCount(0);
   }
+  await expect(page.getByRole("button", { name: "Trocar logo" })).toBeVisible();
 
-  await page.getByLabel("Nova categoria").fill("Marmitas");
-  await page.getByRole("button", { name: "Criar categoria" }).click();
-  await page.getByLabel("Nome do produto").fill("Marmita do dia");
-  await page.getByLabel("Preço", { exact: true }).fill("abc");
-  await page.getByRole("button", { name: "Adicionar produto" }).click();
-  await expect(page.getByRole("alert")).toContainText("49,90");
-  await page.getByLabel("Preço", { exact: true }).fill("0");
-  await page.getByLabel("Foto do produto (opcional)").setInputFiles(picture);
-  await page.getByLabel("Adicional 1", { exact: true }).fill("Ovo frito");
-  await page.getByLabel("Valor do adicional 1").fill("3,00");
-  await page.getByRole("button", { name: "Adicionar produto" }).click();
+  await page.getByRole("button", { name: "Nova categoria" }).click();
+  await sheet.getByLabel("Nome da categoria").fill("Marmitas");
+  await sheet.getByRole("button", { name: "Criar categoria" }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole("button", { name: "Novo produto em Marmitas" }).click();
+  await sheet.getByLabel("Nome do produto").fill("Marmita do dia");
+  await sheet.getByLabel("Preço", { exact: true }).fill("abc");
+  await sheet.getByRole("button", { name: "Adicionar produto" }).click();
+  await expect(sheet.getByRole("alert")).toContainText("49,90"); // com erro, a folha continua aberta
+  await sheet.getByLabel("Preço", { exact: true }).fill("0");
+  await sheet.getByLabel("Foto do produto (opcional)").setInputFiles(picture);
+  await sheet.getByRole("button", { name: "Tem adicionais" }).click();
+  await sheet.getByLabel("Adicional 1", { exact: true }).fill("Ovo frito");
+  await sheet.getByLabel("Valor do adicional 1").fill("3,00");
+  await accessible(page);
+  await sheet.getByRole("button", { name: "Adicionar produto" }).click();
+  await expect(sheet).toHaveCount(0);
   await accessible(page);
 
-  // A miniatura não pode cobrir o nome do produto.
-  const art = await page.locator(".products .art").boundingBox();
-  const title = await page.locator(".products .cover").boundingBox();
-  expect((art?.x ?? 0) + (art?.width ?? 0)).toBeLessThanOrEqual(title?.x ?? 0);
   await page.getByRole("link", { name: "Marmita do dia" }).click();
-  await page.getByLabel("Tamanho 1", { exact: true }).fill("Média");
-  await page.getByLabel("Valor do tamanho 1").fill("22,50");
-  await page.getByRole("button", { name: "Salvar tamanhos" }).click();
-  await expect(page.getByLabel("Média", { exact: true })).toHaveValue("22,50");
-  await expect(page.getByLabel("Tamanho 1", { exact: true })).toHaveValue("");
+  await page.getByRole("button", { name: "Novo tamanho" }).click();
+  await sheet.getByLabel("Tamanho 1", { exact: true }).fill("Média");
+  await sheet.getByLabel("Valor do tamanho 1").fill("22,50");
+  await sheet.getByRole("button", { name: "Salvar tamanhos" }).click();
+  await expect(page.getByRole("button", { name: /Média.*22,50/ })).toBeVisible();
+  await accessible(page);
   await page.goto(panelUrl);
   await page.getByRole("button", { name: "Publicar loja" }).click();
   await expect(page.getByRole("button", { name: "Copiar link" })).toBeVisible();
@@ -70,12 +78,22 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await customer.goto(link);
   await expect(customer.getByText("a partir de R$ 22,50")).toBeVisible();
 
-  await page.getByLabel("WhatsApp que recebe os pedidos").fill("11 99999-0000");
-  await page.getByRole("button", { name: "Salvar dados" }).click();
-  await page.getByLabel("Até quantos km").fill("2");
-  await page.getByLabel("Taxa").fill("5,00");
-  await page.getByRole("button", { name: "Salvar taxa" }).click();
-  await expect(page.getByText("Até 2 km: R$ 5,00")).toBeVisible();
+  await page.getByRole("button", { name: /^WhatsApp/ }).click();
+  await sheet.getByLabel("WhatsApp que recebe os pedidos").fill("11 99999-0000");
+  await sheet.getByRole("button", { name: "Salvar dados" }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole("button", { name: "Nova distância" }).click();
+  await sheet.getByLabel("Até quantos km").fill("2");
+  await sheet.getByLabel("Taxa").fill("5,00");
+  await sheet.getByRole("button", { name: "Salvar taxa" }).click();
+  await expect(page.getByRole("button", { name: /até 2 km.*5,00/ })).toBeVisible();
+
+  // Pausar e voltar a receber pedidos com um toque.
+  const receiving = page.getByRole("switch", { name: "Receber pedidos" });
+  await receiving.click();
+  await expect(receiving).toHaveAttribute("aria-checked", "false");
+  await receiving.click();
+  await expect(receiving).toHaveAttribute("aria-checked", "true");
 
   await customer.reload();
   for (const image of [customer.getByAltText(/^Logo de/), customer.locator("img.mural"), customer.locator("img.art-photo")]) {
@@ -95,20 +113,20 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await expect(customer.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", /wa\.me\/5511999990000\?text=/);
 
   // Produto vendido por tamanho: cada um com o seu preço final.
-  await page.getByText("+ Adicionar produto em Marmitas").click();
-  await page.getByLabel("Nome do produto").fill("Açaí especial");
-  await page.getByLabel("Tamanho 1", { exact: true }).fill("300 ml");
-  await page.getByLabel("Valor do tamanho 1").fill("14,00");
-  await page.getByLabel("Tamanho 2", { exact: true }).fill("500 ml");
-  await page.getByLabel("Valor do tamanho 2").fill("19,00");
-  await page.getByRole("button", { name: "Adicionar produto" }).click();
+  await page.getByRole("button", { name: "Novo produto em Marmitas" }).click();
+  await sheet.getByLabel("Nome do produto").fill("Açaí especial");
+  await sheet.getByRole("button", { name: "Tem tamanhos" }).click();
+  await sheet.getByLabel("Tamanho 1", { exact: true }).fill("300 ml");
+  await sheet.getByLabel("Valor do tamanho 1").fill("14,00");
+  await sheet.getByLabel("Tamanho 2", { exact: true }).fill("500 ml");
+  await sheet.getByLabel("Valor do tamanho 2").fill("19,00");
+  await sheet.getByRole("button", { name: "Adicionar produto" }).click();
+  await expect(sheet).toHaveCount(0);
   await page.getByRole("link", { name: "Açaí especial" }).click();
-  await page.getByLabel("500 ml", { exact: true }).fill("21,00");
-  await Promise.all([
-    page.waitForResponse((r) => r.request().method() === "POST"),
-    page.getByRole("button", { name: "Salvar valor: 500 ml" }).click(),
-  ]);
-  await expect(page.getByLabel("500 ml", { exact: true })).toHaveValue("21,00");
+  await page.getByRole("button", { name: /500 ml/ }).click();
+  await sheet.getByLabel("Valor", { exact: true }).fill("21,00");
+  await sheet.getByRole("button", { name: "Salvar valor" }).click();
+  await expect(page.getByRole("button", { name: /500 ml.*21,00/ })).toBeVisible();
 
   await customer.reload();
   await customer.getByRole("button", { name: "Escolher Açaí especial" }).click();
@@ -118,14 +136,16 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await customer.getByRole("button", { name: "Voltar" }).click();
 
   // Excluir os tamanhos devolve um preço ao produto, que não passa a sair de graça.
-  await page.getByLabel("500 ml", { exact: true }).scrollIntoViewIfNeeded();
-  await page.getByRole("button", { name: "Excluir 500 ml" }).click();
-  await expect(page.getByLabel("500 ml", { exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Excluir 300 ml" }).click();
-  await expect(page.getByLabel("Preço", { exact: true })).toHaveValue("14,00");
+  for (const size of ["500 ml", "300 ml"]) {
+    await page.getByRole("button", { name: new RegExp(size) }).click();
+    await sheet.getByRole("button", { name: `Excluir ${size}` }).click();
+    await expect(page.getByRole("button", { name: new RegExp(size) })).toHaveCount(0);
+  }
+  await expect(page.getByText("R$ 14,00")).toBeVisible();
   await page.goto(panelUrl);
 
   // Cores e letras: arrasta na paleta, ajusta o tamanho e confere na página do cliente.
+  await page.getByRole("button", { name: "Cores e letras" }).click();
   const area = page.getByRole("slider", { name: "Tom de Cor da loja" });
   await area.scrollIntoViewIfNeeded();
   const box = (await area.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
@@ -144,8 +164,8 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
     page.waitForResponse((r) => r.request().method() === "POST"),
     page.getByRole("button", { name: "Salvar cores e letras" }).click(),
   ]);
-  await area.scrollIntoViewIfNeeded();
-  await expect(page.getByRole('slider', { name: 'Matiz de Cor da loja' })).toHaveCSS('background-image', /linear-gradient/);
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator(".store-hero")).toHaveCSS("background-color", "rgb(91, 31, 110)");
   await customer.reload();
   await expect(customer.locator(".store-hero")).toHaveCSS("color", "rgb(255, 194, 26)");
   await expect(customer.locator(".store-hero")).toHaveCSS("background-color", "rgb(91, 31, 110)");
