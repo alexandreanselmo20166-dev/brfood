@@ -85,8 +85,8 @@ export default function Store({ loaderData }: Route.ComponentProps) {
   const categoryOf = (id: string) => store.categories.find((c) => c.products.some((p) => p.id === id))?.name ?? "";
   const count = (productId: string) => lines.filter((l) => l.productId === productId).reduce((n, l) => n + l.quantity, 0);
   const itemCount = lines.reduce((n, l) => n + l.quantity, 0);
-  const areas = store.neighborhoods ?? [];
-  const deliveryFrom = areas.length ? Math.min(...areas.map((n) => n.cents)) : (store.fees[0]?.cents ?? null);
+  const areas = store.neighborhoods;
+  const deliveryFrom = areas.length ? Math.min(...areas.map((n) => n.cents)) : null;
 
   return (
     <div className="store-page" data-text={store.textColor ? "" : undefined} style={{

@@ -85,11 +85,24 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await sheet.getByLabel("WhatsApp que recebe os pedidos").fill("11 99999-0000");
   await sheet.getByRole("button", { name: "Salvar dados" }).click();
   await expect(sheet).toHaveCount(0);
-  await page.getByRole("button", { name: "Nova distância" }).click();
-  await sheet.getByLabel("Até quantos km").fill("2");
-  await sheet.getByLabel("Taxa").fill("5,00");
-  await sheet.getByRole("button", { name: "Salvar taxa" }).click();
-  await expect(page.getByRole("button", { name: /até 2 km.*5,00/ })).toBeVisible();
+  // Taxa por bairro: informa a cidade, busca, marca e dá um preço.
+  await page.getByRole("button", { name: "Adicionar bairros" }).click();
+  await sheet.getByRole("button", { name: "Informar a cidade" }).click();
+  await sheet.getByLabel("Estado").selectOption("SP");
+  await sheet.getByLabel("Cidade").fill("Itu");
+  await sheet.getByRole("button", { name: "Salvar dados" }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole("button", { name: "Adicionar bairros" }).click();
+  await sheet.getByLabel("Filtrar bairros").fill("sao");
+  await expect(sheet.getByLabel("Centro")).toBeHidden();
+  await sheet.getByLabel("Filtrar bairros").fill("");
+  await sheet.getByLabel("Centro").check();
+  await sheet.getByLabel("São Luiz").check();
+  await sheet.getByLabel("Taxa para os bairros escolhidos").fill("5,00");
+  await accessible(page);
+  await sheet.getByRole("button", { name: "Salvar 2 bairros" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /São Luiz.*5,00/ })).toBeVisible();
 
   // Pausar e voltar a receber pedidos com um toque.
   const receiving = page.getByRole("switch", { name: "Receber pedidos" });
@@ -107,7 +120,9 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await customer.getByLabel("Média").check();
   await customer.getByLabel(/Ovo frito/).check();
   await customer.getByRole("button", { name: /^Adicionar/ }).click();
-  await customer.getByLabel("Endereço").fill("Rua das Flores, 10, Centro");
+  await expect(customer.getByLabel("Distância até a loja")).toHaveCount(0);
+  await customer.getByLabel("Bairro").selectOption("Centro");
+  await customer.getByLabel("Endereço").fill("Rua das Flores, 10");
   await customer.getByLabel("Seu nome").fill("Cliente Teste");
   await customer.getByLabel("Telefone com DDD").fill(`11 9${String(Date.now()).slice(-8)}`);
   await accessible(customer);
@@ -175,25 +190,6 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   const size = () => customer.locator(".dish h3").first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
   expect(await size()).toBeGreaterThan(36); // destaque a 100% fica em torno de 32px
 
-
-  // Taxa por bairro: informa a cidade, busca, marca e dá um preço.
-  await page.getByRole("button", { name: "Adicionar bairros" }).click();
-  await sheet.getByRole("button", { name: "Informar a cidade" }).click();
-  await sheet.getByLabel("Estado").selectOption("SP");
-  await sheet.getByLabel("Cidade").fill("Itu");
-  await sheet.getByRole("button", { name: "Salvar dados" }).click();
-  await expect(sheet).toHaveCount(0);
-  await page.getByRole("button", { name: "Adicionar bairros" }).click();
-  await sheet.getByLabel("Filtrar bairros").fill("sao");
-  await expect(sheet.getByLabel("Centro")).toBeHidden();
-  await sheet.getByLabel("Filtrar bairros").fill("");
-  await sheet.getByLabel("Centro").check();
-  await sheet.getByLabel("São Luiz").check();
-  await sheet.getByLabel("Taxa para os bairros escolhidos").fill("7,00");
-  await accessible(page);
-  await sheet.getByRole("button", { name: "Salvar 2 bairros" }).click();
-  await expect(sheet).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /São Luiz.*7,00/ })).toBeVisible();
 
   await customer.reload();
   await customer.getByRole("button", { name: "Escolher Marmita do dia" }).click();

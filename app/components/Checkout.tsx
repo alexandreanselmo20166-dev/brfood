@@ -11,18 +11,15 @@ type Props = { store: StoreView; lines: CartLine[]; subtotal: number; onSent: ()
 
 export function Checkout({ store, lines, subtotal, onSent }: Props) {
   const fetcher = useFetcher<OrderResult>();
-  const areas = store.neighborhoods ?? [];
-  const delivers = areas.length > 0 || store.fees.length > 0;
+  const areas = store.neighborhoods;
+  const delivers = areas.length > 0;
   const [delivery, setDelivery] = useState(delivers);
   const [area, setArea] = useState("");
-  const [distance, setDistance] = useState(store.fees[0]?.maxMeters ?? 0);
   // Mesma chave em reenvios do mesmo carrinho: não cria pedido repetido.
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [draft, setDraft] = useState<FormData | null>(null);
   const [sent, setSent] = useState<Sent | null>(null);
-  const fee = !delivery ? 0 : areas.length
-    ? (areas.find((n) => n.name === area)?.cents ?? 0)
-    : (store.fees.find((f) => f.maxMeters === distance)?.cents ?? 0);
+  const fee = delivery ? (areas.find((n) => n.name === area)?.cents ?? 0) : 0;
   const total = subtotal + fee;
   const busy = fetcher.state !== "idle";
 
@@ -71,21 +68,13 @@ export function Checkout({ store, lines, subtotal, onSent }: Props) {
       </label>
       {delivery && (
         <>
-          {areas.length > 0 ? (
-            <label>Bairro
-              <select name="bairro" required value={area} onChange={(e) => setArea(e.target.value)}>
-                <option value="">Escolha o bairro</option>
-                {areas.map((n) => <option key={n.name} value={n.name}>{n.name}, {formatBRL(n.cents)}</option>)}
-              </select>
-            </label>
-          ) : (
-            <label>Distância até a loja
-              <select name="distancia" value={distance} onChange={(e) => setDistance(Number(e.target.value))}>
-                {store.fees.map((f) => <option key={f.maxMeters} value={f.maxMeters}>Até {f.maxMeters / 1000} km, {formatBRL(f.cents)}</option>)}
-              </select>
-            </label>
-          )}
-          <label>Endereço<input name="endereco" required minLength={8} maxLength={300} autoComplete="street-address" placeholder={areas.length ? "Rua, número, complemento" : "Rua, número, bairro"} /></label>
+          <label>Bairro
+            <select name="bairro" required value={area} onChange={(e) => setArea(e.target.value)}>
+              <option value="">Escolha o bairro</option>
+              {areas.map((n) => <option key={n.name} value={n.name}>{n.name}, {formatBRL(n.cents)}</option>)}
+            </select>
+          </label>
+          <label>Endereço<input name="endereco" required minLength={8} maxLength={300} autoComplete="street-address" placeholder="Rua, número, complemento" /></label>
         </>
       )}
       <label>Seu nome<input name="nome" required minLength={2} maxLength={80} autoComplete="name" /></label>

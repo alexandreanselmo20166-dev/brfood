@@ -28,17 +28,15 @@ export const middleware: Route.MiddlewareFunction[] = [requireUserMiddleware];
 export async function loader({ params, context }: Route.LoaderArgs) {
   const db = context.get(dbContext);
   const { store, isMember, isAdmin } = await loadStore(db, context.get(userContext).id, params.slug);
-  const [fees, areas, categories] = await Promise.all([
-    db.from("delivery_fee_tiers").select("max_distance_m,fee_cents").eq("store_id", store.id).order("max_distance_m"),
+  const [areas, categories] = await Promise.all([
     db.from("delivery_neighborhoods").select("name,fee_cents").eq("store_id", store.id).order("name"),
     db.from("menu_categories").select("id,name,products(id,name,price_cents,available,position,image_path,option_groups(min_select,options(price_cents)))")
       .eq("store_id", store.id).order("position").order("name"),
   ]);
-  if (fees.error) throw fees.error;
   if (categories.error) throw categories.error;
   // Sem a tabela (banco ainda não atualizado) a tela continua funcionando.
   if (areas.error && areas.error.code !== "PGRST205") throw areas.error;
-  return { base: context.get(cloudflareContext).env.SUPABASE_URL, store, isMember, isAdmin, fees: fees.data, areas: areas.data ?? [], categories: categories.data };
+  return { base: context.get(cloudflareContext).env.SUPABASE_URL, store, isMember, isAdmin, areas: areas.data ?? [], categories: categories.data };
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {
@@ -86,13 +84,6 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       case "apagar-bairro":
         return check(await db.from("delivery_neighborhoods").delete().eq("store_id", store_id)
           .eq("name", text(form, "id", "Bairro", 80)).select("store_id"));
-      case "taxa":
-        return check(await db.from("delivery_fee_tiers").upsert({
-          store_id, max_distance_m: integer(form, "km", "Distância em km", 1, 50) * 1000, fee_cents: money(form, "valor", "Taxa"),
-        }).select("store_id"));
-      case "apagar-taxa":
-        return check(await db.from("delivery_fee_tiers").delete().eq("store_id", store_id)
-          .eq("max_distance_m", integer(form, "id", "Faixa", 1, 50000)).select("store_id"));
       case "categoria":
         return check(await db.from("menu_categories").insert({ store_id, name: text(form, "nome", "Categoria", 60) }).select("id"));
       case "apagar-categoria": {
@@ -159,13 +150,12 @@ function fromPrice(p: { price_cents: number; option_groups: { min_select: number
 }
 
 type Open =
-  | { kind: "capa" | "logo" | "estilo" | "dados" | "faixa" | "categoria" | "bairros" }
+  | { kind: "capa" | "logo" | "estilo" | "dados" | "categoria" | "bairros" }
   | { kind: "bairro"; name: string; cents: number }
-  | { kind: "produto"; id: string; name: string }
-  | { kind: "taxa"; meters: number; cents: number };
+  | { kind: "produto"; id: string; name: string };
 
 export default function PanelStore({ loaderData, actionData }: Route.ComponentProps) {
-  const { base, store, isMember, isAdmin, fees, areas, categories } = loaderData;
+  const { base, store, isMember, isAdmin, areas, categories } = loaderData;
   const logo = imageUrl(base, store.logo_path);
   const cover = imageUrl(base, store.cover_path);
   const saved: Style = {
@@ -185,7 +175,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
     { done: categories.length > 0, label: "Criar uma categoria", open: () => setSheet({ kind: "categoria" }) },
     { done: categories.some((c) => c.products.length > 0), label: "Cadastrar um produto",
       open: () => setSheet(firstCategory ? { kind: "produto", id: firstCategory.id, name: firstCategory.name } : { kind: "categoria" }) },
-    { done: fees.length > 0 || areas.length > 0, label: "Definir a taxa de entrega", open: () => setSheet({ kind: "bairros" }) },
+    { done: areas.length > 0, label: "Definir a taxa de entrega", open: () => setSheet({ kind: "bairros" }) },
     { done: !!store.phone, label: "Informar o WhatsApp", open: () => setSheet({ kind: "dados" }) },
     { done: published, label: "Publicar" },
   ];
@@ -285,7 +275,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
 
             <section aria-labelledby="entrega">
               <h2 id="entrega">Entrega</h2>
-              <h3>Por bairro</h3>
+              {areas.length === 0 && <p className="note">Sem bairros cadastrados, o cliente só pode retirar na loja.</p>}
               <ul className="stamps">
                 {areas.map((n) => (
                   <li key={n.name}>
@@ -295,18 +285,6 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
                   </li>
                 ))}
                 <li><button type="button" className="stamp empty" onClick={() => setSheet({ kind: "bairros" })}><span aria-hidden="true">+</span>Adicionar bairros</button></li>
-              </ul>
-              <h3>Por distância</h3>
-              {areas.length > 0 && <p className="note">Desligada: com bairros cadastrados, o cliente escolhe o bairro.</p>}
-              <ul className="stamps">
-                {fees.map((f) => (
-                  <li key={f.max_distance_m}>
-                    <button type="button" className="stamp" onClick={() => setSheet({ kind: "taxa", meters: f.max_distance_m, cents: f.fee_cents })}>
-                      <small>até {f.max_distance_m / 1000} km</small><strong>{formatBRL(f.fee_cents)}</strong>
-                    </button>
-                  </li>
-                ))}
-                <li><button type="button" className="stamp empty" onClick={() => setSheet({ kind: "faixa" })}><span aria-hidden="true">+</span>Nova distância</button></li>
               </ul>
             </section>
 
@@ -346,7 +324,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
           <Form method="post"><button className="pill strong" name="intent" value="publicar">Publicar loja</button></Form>
         ) : <span className="note">Avise o administrador para publicar.</span>}
       </nav>
-      {actionData && !error && !sheet && <p key={JSON.stringify([store, categories, fees, areas])} className="flash" role="status">Salvo</p>}
+      {actionData && !error && !sheet && <p key={JSON.stringify([store, categories, areas])} className="flash" role="status">Salvo</p>}
 
       {(sheet?.kind === "capa" || sheet?.kind === "logo") && (
         <Sheet title={sheet.kind === "capa" ? "Capa da loja" : "Logo da loja"} error={error} onClose={close}>
@@ -377,28 +355,6 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
       {sheet?.kind === "produto" && (
         <Sheet title={`Novo produto em ${sheet.name}`} error={error} onClose={close}>
           <NewProduct category={sheet.id} />
-        </Sheet>
-      )}
-      {sheet?.kind === "faixa" && (
-        <Sheet title="Nova distância de entrega" error={error} onClose={close}>
-          <Form method="post" className="form" preventScrollReset>
-            <label className="headline">Até quantos km<input name="km" required inputMode="numeric" placeholder="3" /></label>
-            <Money label="Taxa" name="valor" required />
-            <button className="solid big" name="intent" value="taxa">Salvar taxa</button>
-          </Form>
-        </Sheet>
-      )}
-      {sheet?.kind === "taxa" && (
-        <Sheet title={`Entrega até ${sheet.meters / 1000} km`} error={error} onClose={close}>
-          <Form method="post" className="form" preventScrollReset>
-            <input type="hidden" name="km" value={sheet.meters / 1000} />
-            <Money label="Taxa" name="valor" value={moneyInput(sheet.cents)} required />
-            <button className="solid big" name="intent" value="taxa">Salvar taxa</button>
-          </Form>
-          <Form method="post" preventScrollReset>
-            <input type="hidden" name="id" value={sheet.meters} />
-            <button className="link-button" name="intent" value="apagar-taxa">Excluir esta distância</button>
-          </Form>
         </Sheet>
       )}
       {sheet?.kind === "bairros" && (

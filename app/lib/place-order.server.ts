@@ -21,7 +21,7 @@ export async function placeOrder(url: string, key: string, slug: string, form: F
     headers: { apikey: key, "Content-Type": "application/json" },
     signal: AbortSignal.timeout(8000),
     body: JSON.stringify({
-      p_slug: slug, p_items: items, p_delivery: delivery, p_distance_m: delivery ? Number(field("distancia")) || 0 : 0,
+      p_slug: slug, p_items: items, p_delivery: delivery, p_distance_m: 0,
       p_payment: payment, p_name: field("nome"), p_phone: digits(field("telefone")), p_address: delivery ? field("endereco") : "",
       p_notes: field("observacao"), p_neighborhood: delivery ? field("bairro") || undefined : undefined, p_key: field("chave"), p_expected_total: Number(field("total")) || 0,
     }),

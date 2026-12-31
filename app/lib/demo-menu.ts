@@ -22,7 +22,7 @@ const item = (id: string, name: string, description: string, priceCents: number,
 export const DEMO_STORE: StoreView = {
   slug: "demonstracao", name: "Forno Exemplo", description: "Pizzaria de demonstração", color: "#8a2b12",
   paused: false, phone: null, pixKey: null, minOrderCents: 3000, prepMinutes: 40,
-  fees: [{ maxMeters: 2000, cents: 500 }, { maxMeters: 5000, cents: 900 }],
+  neighborhoods: [{ name: "Centro", cents: 500 }, { name: "Jardim das Flores", cents: 900 }],
   categories: [
     { id: "pizzas", name: "Pizzas", products: [
       item("meio-a-meio", "Pizza meio a meio", "Escolha até dois sabores", 0, [flavors]),
