@@ -55,7 +55,7 @@ export default function PanelCustomers({ loaderData, actionData }: Route.Compone
             <p><a href={`https://wa.me/55${c.phone}`} target="_blank" rel="noreferrer">WhatsApp {c.phone}</a></p>
             {c.address && <p>{[c.address, c.neighborhood].filter(Boolean).join(", ")}</p>}
             <p><strong>{c.orders_count === 1 ? "1 pedido" : `${c.orders_count} pedidos`}, {formatBRL(c.total_cents ?? 0)}</strong></p>
-            {c.last_order_at && <p className="note">Último pedido em {date.format(new Date(c.last_order_at))}</p>}
+            {!!c.orders_count && c.last_order_at && <p className="note">Último pedido em {date.format(new Date(c.last_order_at))}</p>}
             {isMember && (
               <Form method="post" preventScrollReset onSubmit={(e) => { if (!confirm(`Apagar ${c.name} da lista de clientes?`)) e.preventDefault(); }}>
                 <input type="hidden" name="telefone" value={c.phone ?? ""} />

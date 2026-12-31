@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { data, isRouteErrorResponse } from "react-router";
+import { AccountDialog } from "../components/AccountDialog";
 import { CategoryNav } from "../components/CategoryNav";
 import { Checkout } from "../components/Checkout";
 import { ProductArt } from "../components/ProductArt";
@@ -7,6 +8,7 @@ import { ProductDialog } from "../components/ProductDialog";
 import { StoreArt } from "../components/StoreArt";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { addItem, cartLines, itemKey, parseCart, startingPrice, type CartItem } from "../lib/cart";
+import { readToken, rpc, sessionCookie, signIn, type Account, type AccountResult } from "../lib/account.server";
 import { cloudflareContext } from "../lib/context";
 import { DEMO_STORE } from "../lib/demo-menu";
 import { formatBRL } from "../lib/demo-stores";
@@ -25,19 +27,54 @@ export function meta({ loaderData }: Route.MetaArgs): Route.MetaDescriptors {
   ];
 }
 
-export async function loader({ params, context }: Route.LoaderArgs) {
-  if (params.slug === DEMO_STORE.slug) return { store: DEMO_STORE, demo: true };
+export async function loader({ params, context, request }: Route.LoaderArgs) {
+  if (params.slug === DEMO_STORE.slug) return { store: DEMO_STORE, demo: true, account: null };
   const { env } = context.get(cloudflareContext);
-  const store = await fetchStore(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, params.slug);
+  const token = readToken(request, params.slug);
+  const [store, account] = await Promise.all([
+    fetchStore(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, params.slug),
+    // Falha na conta não pode derrubar o cardápio.
+    token
+      ? rpc<Account | null>(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, "customer_me", { p_slug: params.slug, p_token: token }).catch(() => null)
+      : null,
+  ]);
   if (!store) throw data(null, { status: 404 });
-  return { store, demo: false };
+  // Com dados pessoais na página, nada de cache compartilhado.
+  return data({ store, demo: false, account }, { headers: token ? { "Cache-Control": "private, no-store" } : {} });
 }
 
-export async function action({ params, context, request }: Route.ActionArgs): Promise<OrderResult> {
+export function headers({ loaderHeaders }: Route.HeadersArgs) {
+  return loaderHeaders;
+}
+
+export async function action({ params, context, request }: Route.ActionArgs) {
   if (request.headers.get("Origin") !== new URL(request.url).origin) throw new Response("Origem não permitida", { status: 403 });
-  if (params.slug === DEMO_STORE.slug) return { ok: false, error: "Esta é uma demonstração: o pedido não é enviado." };
+  if (params.slug === DEMO_STORE.slug) return { ok: false, error: "Esta é uma demonstração: o pedido não é enviado." } as OrderResult;
   const { env } = context.get(cloudflareContext);
-  return placeOrder(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, params.slug, await request.formData());
+  const [url, key, slug] = [env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, params.slug];
+  const form = await request.formData();
+  const token = readToken(request, slug);
+
+  switch (form.get("intent")) {
+    case "entrar":
+    case "cadastrar": {
+      const { token: created, ...result } = await signIn(url, key, slug, form);
+      return data(result as AccountResult, { headers: created ? { "Set-Cookie": sessionCookie(slug, created) } : {} });
+    }
+    case "sair":
+      if (token) await rpc(url, key, "customer_logout", { p_token: token }).catch(() => null);
+      return data({ account: true, ok: true } as AccountResult, { headers: { "Set-Cookie": sessionCookie(slug, "") } });
+  }
+
+  const result = await placeOrder(url, key, slug, form);
+  if (result.ok && token) {
+    const delivery = form.get("recebimento") === "entrega";
+    await rpc(url, key, "customer_save", {
+      p_slug: slug, p_token: token, p_name: String(form.get("nome") ?? ""),
+      p_address: delivery ? String(form.get("endereco") ?? "") : "", p_neighborhood: delivery ? String(form.get("bairro") ?? "") : "", p_key: String(form.get("chave") ?? ""),
+    }).catch(() => null); // o pedido já foi feito; o endereço salvo é só conveniência
+  }
+  return result;
 }
 
 function useCart(store: StoreView) {
@@ -53,7 +90,8 @@ function useCart(store: StoreView) {
 }
 
 export default function Store({ loaderData }: Route.ComponentProps) {
-  const { store, demo } = loaderData;
+  const { store, demo, account } = loaderData;
+  const [accountOpen, setAccountOpen] = useState(false);
   const { ready, items, update } = useCart(store);
   const [open, setOpen] = useState<Product | null>(null);
   const [ordered, setOrdered] = useState(false);
@@ -104,6 +142,11 @@ export default function Store({ loaderData }: Route.ComponentProps) {
             <p className={store.paused ? "status closed" : "status"}>{store.paused ? "Fechada no momento" : "Recebendo pedidos"}</p>
             <ThemeToggle />
           </div>
+          {!demo && (
+            <button type="button" className="account-button" onClick={() => setAccountOpen(true)}>
+              {account ? `Minha conta (${account.name.split(" ")[0]})` : "Entrar ou cadastrar"}
+            </button>
+          )}
           {store.logo && <img className="logo" src={store.logo} alt={`Logo de ${store.name}`} />}
           {/* O tamanho do nome se ajusta ao comprimento para caber sem quebrar no meio. */}
           <h1 style={{ "--chars": Math.max(...store.name.split(" ").map((w) => w.length), 5) } as React.CSSProperties}>{store.name}</h1>
@@ -171,7 +214,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
               <p>Faltam {formatBRL(missing)} para o pedido mínimo.</p>
             </div>
           )}
-          {ready && <Checkout store={store} lines={lines} subtotal={subtotal} onSent={clear} />}
+          {ready && <Checkout key={account?.phone ?? ""} store={store} account={account} lines={lines} subtotal={subtotal} onSent={clear} />}
         </aside>
       </main>
 
@@ -182,6 +225,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
           <strong>{formatBRL(subtotal)}</strong>
         </a>
       )}
+      {accountOpen && <AccountDialog account={account} storeName={store.name} onClose={() => setAccountOpen(false)} />}
       {open && <ProductDialog key={open.id} product={open} category={categoryOf(open.id)} onClose={() => setOpen(null)} onAdd={(ids, removed, note) => update(addItem(items, open.id, ids, removed, note))} />}
     </div>
   );

@@ -7,6 +7,8 @@ const password = process.env.PANEL_PASSWORD ?? "";
 test.skip(!email, "sem Supabase local");
 
 async function accessible(page: Page) {
+  // Espera as animações de entrada: no meio delas o texto ainda está transparente.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)));
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
   expect(violations).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
@@ -192,6 +194,28 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
 
 
   await customer.reload();
+  // Conta do cliente nesta loja: cria, sai e entra de novo.
+  const phone = `11 8${String(Date.now()).slice(-8)}`;
+  const account = customer.getByRole("dialog");
+  await customer.getByRole("button", { name: "Entrar ou cadastrar" }).click();
+  await account.getByLabel("Seu nome").fill("Cliente Bairro");
+  await account.getByLabel("Telefone com DDD").fill(phone);
+  await account.getByLabel(/^Senha/).fill("segredo-123");
+  await accessible(customer);
+  await account.getByRole("button", { name: "Criar cadastro" }).click();
+  await customer.getByRole("button", { name: "Minha conta (Cliente)" }).click();
+  await account.getByRole("button", { name: "Sair da conta" }).click();
+  await customer.getByRole("button", { name: "Entrar ou cadastrar" }).click();
+  await account.getByRole("button", { name: "Já tenho cadastro" }).click();
+  await account.getByLabel("Telefone com DDD").fill(phone);
+  await account.getByLabel(/^Senha/).fill("errada-123");
+  await account.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(account.getByRole("alert")).toContainText("não conferem");
+  await account.getByLabel(/^Senha/).fill("segredo-123");
+  await account.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(account).toHaveCount(0);
+  await expect(customer.getByRole("button", { name: "Minha conta (Cliente)" })).toBeVisible();
+
   await customer.getByRole("button", { name: "Escolher Marmita do dia" }).click();
   await customer.getByLabel("Média").check();
   await customer.getByLabel("Cebola").uncheck();
@@ -201,11 +225,17 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await expect(customer.locator("#carrinho")).toContainText("Sem Cebola. sem pressa");
   await customer.getByLabel("Bairro").selectOption("São Luiz");
   await customer.getByLabel("Endereço").fill("Rua das Acácias, 20");
-  await customer.getByLabel("Seu nome").fill("Cliente Bairro");
-  await customer.getByLabel("Telefone com DDD").fill(`11 8${String(Date.now()).slice(-8)}`);
+  await expect(customer.getByLabel("Seu nome")).toHaveValue("Cliente Bairro");
   await accessible(customer);
   await customer.getByRole("button", { name: "Enviar pedido" }).click();
   await expect(customer.getByRole("status").filter({ hasText: "enviado" })).toBeVisible();
+  // O endereço do pedido fica guardado na conta.
+  await customer.reload();
+  await customer.getByRole("button", { name: "Minha conta (Cliente)" }).click();
+  await expect(account).toContainText("Rua das Acácias, 20, São Luiz");
+  await expect(account.getByText(/Marmita do dia \(Sem Cebola/)).toBeVisible();
+  await accessible(customer);
+  await account.getByRole("button", { name: "Fechar" }).click();
 
   await page.getByRole("link", { name: "Ver pedidos" }).click();
   await expect(page.getByText("1x Marmita do dia (Média, Ovo frito)")).toBeVisible();

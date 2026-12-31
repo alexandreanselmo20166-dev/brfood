@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
+import type { Account } from "../lib/account.server";
 import type { CartLine } from "../lib/cart";
 import { formatBRL } from "../lib/demo-stores";
 import { isPayment, PAYMENTS, whatsappLink, type Payment } from "../lib/order";
@@ -7,14 +8,14 @@ import type { OrderResult } from "../lib/place-order.server";
 import type { StoreView } from "../lib/store";
 
 type Sent = { number: number; totalCents: number; whatsapp: string | null; pix: boolean };
-type Props = { store: StoreView; lines: CartLine[]; subtotal: number; onSent: () => void };
+type Props = { account?: Account | null; store: StoreView; lines: CartLine[]; subtotal: number; onSent: () => void };
 
-export function Checkout({ store, lines, subtotal, onSent }: Props) {
+export function Checkout({ account, store, lines, subtotal, onSent }: Props) {
   const fetcher = useFetcher<OrderResult>();
   const areas = store.neighborhoods;
   const delivers = areas.length > 0;
   const [delivery, setDelivery] = useState(delivers);
-  const [area, setArea] = useState("");
+  const [area, setArea] = useState(areas.some((n) => n.name === account?.neighborhood) ? (account?.neighborhood ?? "") : "");
   // Mesma chave em reenvios do mesmo carrinho: não cria pedido repetido.
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [draft, setDraft] = useState<FormData | null>(null);
@@ -74,11 +75,11 @@ export function Checkout({ store, lines, subtotal, onSent }: Props) {
               {areas.map((n) => <option key={n.name} value={n.name}>{n.name}, {formatBRL(n.cents)}</option>)}
             </select>
           </label>
-          <label>Endereço<input name="endereco" required minLength={8} maxLength={300} autoComplete="street-address" placeholder="Rua, número, complemento" /></label>
+          <label>Endereço<input name="endereco" defaultValue={account?.address ?? ""} required minLength={8} maxLength={300} autoComplete="street-address" placeholder="Rua, número, complemento" /></label>
         </>
       )}
-      <label>Seu nome<input name="nome" required minLength={2} maxLength={80} autoComplete="name" /></label>
-      <label>Telefone com DDD<input name="telefone" type="tel" required autoComplete="tel" inputMode="tel" /></label>
+      <label>Seu nome<input name="nome" defaultValue={account?.name} required minLength={2} maxLength={80} autoComplete="name" /></label>
+      <label>Telefone com DDD<input name="telefone" defaultValue={account?.phone} type="tel" required autoComplete="tel" inputMode="tel" /></label>
       <label>Pagamento
         <select name="pagamento" defaultValue="cash">
           {Object.entries(PAYMENTS).filter(([id]) => id !== "pix" || store.pixKey).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
