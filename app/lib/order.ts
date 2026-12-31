@@ -19,7 +19,7 @@ export function whatsappLink(phone: string | null, order: Summary): string | nul
   if (number.length < 12 || number.length > 13) return null;
   const message = [
     `Pedido nº ${order.number}`,
-    ...order.lines.map((l) => `${l.quantity}x ${l.name}${l.extras.length ? ` (${l.extras.join(", ")})` : ""}`),
+    ...order.lines.map((l) => `${l.quantity}x ${l.name}${l.extras.length ? ` (${l.extras.join(", ")})` : ""}${l.changes ? ` - ${l.changes}` : ""}`),
     `Total: ${formatBRL(order.totalCents)}`,
     `Pagamento: ${PAYMENTS[order.payment]}`,
     `Nome: ${order.name}`,

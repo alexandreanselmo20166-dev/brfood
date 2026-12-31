@@ -28,7 +28,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const db = context.get(dbContext);
   const { store, isMember } = await loadStore(db, context.get(userContext).id, params.slug);
   const { data: orders, error } = await db.from("orders")
-    .select("id,number,status,payment_method,total_cents,contact_name,contact_phone,delivery_address,notes,created_at,order_items(id,name,quantity,order_item_options(name))")
+    .select("id,number,status,payment_method,total_cents,contact_name,contact_phone,delivery_address,notes,created_at,order_items(id,name,quantity,notes,order_item_options(name))")
     .eq("store_id", store.id).order("created_at", { ascending: false }).limit(50);
   if (error) throw error;
   return { slug: store.slug, name: store.name, timezone: store.timezone, isMember, orders };
@@ -59,7 +59,7 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
     <>
       <PageHero seed={slug} title={`Pedidos de ${name}`}>
         <p>A lista se atualiza sozinha a cada 20 segundos.</p>
-        <p><Link className="hero-button" to={`/painel/${slug}`}>Voltar para a loja</Link></p>
+        <p><Link className="hero-button" to={`/painel/${slug}`}>Voltar para a loja</Link>{" "}<Link className="hero-button" to={`/painel/${slug}/clientes`}>Ver clientes</Link></p>
       </PageHero>
       <div className="wrap tickets">
       {actionData?.error && <p className="error toast" role="alert">{actionData.error}</p>}
@@ -74,7 +74,8 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
             <ul className="rows">
               {order.order_items.map((item) => (
                 <li key={item.id}>
-                  <span>{item.quantity}x {item.name} {item.order_item_options.length > 0 && `(${item.order_item_options.map((o) => o.name).join(", ")})`}</span>
+                  <span>{item.quantity}x {item.name} {item.order_item_options.length > 0 && `(${item.order_item_options.map((o) => o.name).join(", ")})`}
+                  {item.notes && <strong className="item-change">{item.notes}</strong>}</span>
                 </li>
               ))}
             </ul>

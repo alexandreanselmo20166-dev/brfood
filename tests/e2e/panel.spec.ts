@@ -52,6 +52,7 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await expect(sheet).toHaveCount(0);
   await page.getByRole("button", { name: "Novo produto em Marmitas" }).click();
   await sheet.getByLabel("Nome do produto").fill("Marmita do dia");
+  await sheet.getByLabel("Ingredientes que o cliente pode tirar").fill("Cebola, Salada");
   await sheet.getByLabel("Preço", { exact: true }).fill("abc");
   await sheet.getByRole("button", { name: "Adicionar produto" }).click();
   await expect(sheet.getByRole("alert")).toContainText("49,90"); // com erro, a folha continua aberta
@@ -197,7 +198,11 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await customer.reload();
   await customer.getByRole("button", { name: "Escolher Marmita do dia" }).click();
   await customer.getByLabel("Média").check();
+  await customer.getByLabel("Cebola").uncheck();
+  await customer.getByLabel("Alguma observação?").fill("sem pressa");
+  await accessible(customer);
   await customer.getByRole("button", { name: /^Adicionar/ }).click();
+  await expect(customer.locator("#carrinho")).toContainText("Sem Cebola. sem pressa");
   await customer.getByLabel("Bairro").selectOption("São Luiz");
   await customer.getByLabel("Endereço").fill("Rua das Acácias, 20");
   await customer.getByLabel("Seu nome").fill("Cliente Bairro");
@@ -210,8 +215,17 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await expect(page.getByText("1x Marmita do dia (Média, Ovo frito)")).toBeVisible();
   await accessible(page);
   await expect(page.getByText("Rua das Acácias, 20, São Luiz")).toBeVisible();
+  await expect(page.getByText("Sem Cebola. sem pressa")).toBeVisible();
   await page.getByRole("button", { name: "Aceitar" }).last().click();
   await expect(page.getByRole("heading", { name: /: Aceito$/ })).toBeVisible();
+
+  // Cadastro de clientes da loja.
+  await page.getByRole("link", { name: "Ver clientes" }).click();
+  await expect(page.getByRole("heading", { name: "Cliente Bairro" })).toBeVisible();
+  await expect(page.getByText("Rua das Acácias, 20, São Luiz")).toBeVisible();
+  await accessible(page);
+  await page.getByRole("link", { name: "Voltar para a loja" }).click();
+  await page.getByRole("link", { name: "Ver pedidos" }).click();
   await page.goto(panelUrl);
 
   await page.getByRole("button", { name: "Marcar como esgotado: Marmita do dia" }).click();

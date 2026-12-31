@@ -1,8 +1,8 @@
 import type { OptionGroup, Product, StoreView } from "./store";
 
 /** O carrinho guarda só ids e quantidade; nomes e preços vêm sempre do cardápio atual. */
-export type CartItem = { productId: string; optionIds: string[]; quantity: number };
-export type CartLine = CartItem & { name: string; extras: string[]; totalCents: number };
+export type CartItem = { productId: string; optionIds: string[]; quantity: number; removed?: string[]; note?: string };
+export type CartLine = CartItem & { name: string; extras: string[]; totalCents: number; changes?: string };
 
 export const findProduct = (store: StoreView, id: string): Product | undefined =>
   store.categories.flatMap((c) => c.products).find((p) => p.id === id);
@@ -37,12 +37,24 @@ export function selectionError(product: Product, optionIds: string[]): string | 
   return null;
 }
 
-export function addItem(items: CartItem[], productId: string, optionIds: string[]): CartItem[] {
-  const ids = [...optionIds].sort();
-  const same = (i: CartItem) => i.productId === productId && i.optionIds.join() === ids.join();
-  return items.some(same)
-    ? items.map((i) => (same(i) ? { ...i, quantity: Math.min(i.quantity + 1, 99) } : i))
-    : [...items, { productId, optionIds: ids, quantity: 1 }];
+/** Identifica itens iguais: mesmo produto, escolhas, retiradas e observação. */
+export const itemKey = (i: CartItem) => JSON.stringify([i.productId, i.optionIds, i.removed ?? [], i.note ?? ""]);
+
+export function addItem(items: CartItem[], productId: string, optionIds: string[], removed: string[] = [], note = ""): CartItem[] {
+  const item: CartItem = {
+    productId, optionIds: [...optionIds].sort(), quantity: 1,
+    ...(removed.length && { removed: [...removed].sort() }), ...(note.trim() && { note: note.trim() }),
+  };
+  const key = itemKey(item);
+  return items.some((i) => itemKey(i) === key)
+    ? items.map((i) => (itemKey(i) === key ? { ...i, quantity: Math.min(i.quantity + 1, 99) } : i))
+    : [...items, item];
+}
+
+/** "Sem cebola, tomate. Bem passado" — o mesmo texto que o banco grava no pedido. */
+export function changesText(ingredients: string[], removed: string[] = [], note = ""): string {
+  const without = ingredients.filter((i) => removed.includes(i));
+  return [without.length ? `Sem ${without.join(", ")}` : "", note].filter(Boolean).join(". ");
 }
 
 /** Itens que sumiram do cardápio, ou cujas opções mudaram, ficam de fora. */
@@ -53,7 +65,10 @@ export function cartLines(store: StoreView, items: CartItem[]): CartLine[] {
     const options = product.groups.flatMap((g) => g.options).filter((o) => item.optionIds.includes(o.id));
     if (options.length !== item.optionIds.length) return [];
     const unit = unitPrice(product, item.optionIds);
-    return [{ ...item, name: product.name, extras: options.map((o) => o.name), totalCents: unit * item.quantity }];
+    const changes = changesText(product.ingredients ?? [], item.removed, item.note);
+    // Ingrediente que saiu do cadastro não pode ir no pedido.
+    const removed = item.removed?.filter((i) => product.ingredients?.includes(i));
+    return [{ ...item, ...(removed && { removed }), name: product.name, extras: options.map((o) => o.name), ...(changes && { changes }), totalCents: unit * item.quantity }];
   });
 }
 
@@ -63,7 +78,9 @@ export function parseCart(raw: string | null): CartItem[] {
     const data: unknown = JSON.parse(raw ?? "[]");
     if (!Array.isArray(data)) return [];
     return (data as CartItem[]).filter(
-      (i) => typeof i?.productId === "string" && Array.isArray(i.optionIds) && Number.isInteger(i.quantity) && i.quantity > 0 && i.quantity <= 99,
+      (i) => typeof i?.productId === "string" && Array.isArray(i.optionIds) && Number.isInteger(i.quantity) && i.quantity > 0 && i.quantity <= 99 &&
+        (i.removed === undefined || (Array.isArray(i.removed) && i.removed.every((x) => typeof x === "string"))) &&
+        (i.note === undefined || (typeof i.note === "string" && i.note.length <= 140)),
     );
   } catch {
     return [];

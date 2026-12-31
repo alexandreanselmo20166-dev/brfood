@@ -4,7 +4,7 @@ import { imageUrl } from "./images";
 export type Option = { id: string; name: string; priceCents: number };
 export type PriceRule = "sum" | "max" | "avg";
 export type OptionGroup = { id: string; name: string; min: number; max: number; rule: PriceRule; options: Option[] };
-export type Product = { id: string; name: string; description: string; priceCents: number; available: boolean; groups: OptionGroup[]; image?: string | null };
+export type Product = { id: string; name: string; description: string; priceCents: number; available: boolean; groups: OptionGroup[]; image?: string | null; ingredients?: string[] };
 export type StoreView = {
   slug: string; name: string; description: string; color: string | null; paused: boolean; logo?: string | null; cover?: string | null;
   heroText?: string | null; textColor?: string | null; titleScale?: number; textScale?: number;
@@ -15,7 +15,7 @@ export type StoreView = {
 const SELECT =
   "slug,name,description,logo_path,cover_path,theme_color,hero_text_color,text_color,title_scale,text_scale,is_paused,min_order_cents,prep_time_minutes,phone,pix_key," +
   "delivery_fee_tiers(max_distance_m,fee_cents),delivery_neighborhoods(name,fee_cents)," +
-  "menu_categories(id,name,position,active,products(id,name,description,image_path,price_cents,available,position," +
+  "menu_categories(id,name,position,active,products(id,name,description,ingredients,image_path,price_cents,available,position," +
   "option_groups(id,name,min_select,max_select,price_rule,position,options(id,name,price_cents,available,position))))";
 
 type Positioned = { position: number };
@@ -27,7 +27,7 @@ type Row = {
   menu_categories: (Positioned & {
     id: string; name: string; active: boolean;
     products: (Positioned & {
-      id: string; name: string; description: string; image_path?: string | null; price_cents: number; available: boolean;
+      id: string; name: string; description: string; ingredients?: string[]; image_path?: string | null; price_cents: number; available: boolean;
       option_groups: (Positioned & {
         id: string; name: string; min_select: number; max_select: number; price_rule: PriceRule;
         options: (Positioned & { id: string; name: string; price_cents: number; available: boolean })[];
@@ -54,7 +54,7 @@ export function toStoreView(row: Row, base = ""): StoreView {
       .map((c) => ({
         id: c.id, name: c.name,
         products: byPosition(c.products).map((p) => ({
-          id: p.id, name: p.name, description: p.description, priceCents: p.price_cents, available: p.available, image: imageUrl(base, p.image_path ?? null),
+          id: p.id, name: p.name, description: p.description, priceCents: p.price_cents, available: p.available, image: imageUrl(base, p.image_path ?? null), ingredients: p.ingredients ?? [],
           groups: byPosition(p.option_groups).map((g) => ({
             id: g.id, name: g.name, min: g.min_select, max: g.max_select, rule: g.price_rule,
             options: byPosition(g.options.filter((o) => o.available)).map((o) => ({ id: o.id, name: o.name, priceCents: o.price_cents })),

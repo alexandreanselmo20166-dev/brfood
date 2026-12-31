@@ -4,11 +4,13 @@ import { selectionError, unitPrice } from "../lib/cart";
 import { formatBRL } from "../lib/demo-stores";
 import type { Product } from "../lib/store";
 
-type Props = { product: Product; category: string; onClose: () => void; onAdd: (optionIds: string[]) => void };
+type Props = { product: Product; category: string; onClose: () => void; onAdd: (optionIds: string[], removed: string[], note: string) => void };
 
 export function ProductDialog({ product, category, onClose, onAdd }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [chosen, setChosen] = useState<string[]>([]);
+  const [removed, setRemoved] = useState<string[]>([]);
+  const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   useEffect(() => ref.current?.showModal(), []);
 
@@ -48,6 +50,22 @@ export function ProductDialog({ product, category, onClose, onAdd }: Props) {
           ))}
         </fieldset>
       ))}
+      {!!product.ingredients?.length && (
+        <fieldset>
+          <legend>Quer tirar algo? <small>desmarque</small></legend>
+          {product.ingredients.map((ingredient) => (
+            <label key={ingredient} className="choice">
+              <input type="checkbox" checked={!removed.includes(ingredient)}
+                onChange={(event) => setRemoved(event.target.checked ? removed.filter((i) => i !== ingredient) : [...removed, ingredient])} />
+              <span>{ingredient}</span>
+              {removed.includes(ingredient) && <span>sem</span>}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <label className="item-note">Alguma observação?
+        <input value={note} maxLength={140} onChange={(event) => setNote(event.target.value)} placeholder="Ex.: ponto da carne, molho à parte" />
+      </label>
       {error && <p className="error" role="alert">{error}</p>}
       </div>
       <div className="actions">
@@ -58,7 +76,7 @@ export function ProductDialog({ product, category, onClose, onAdd }: Props) {
           onClick={() => {
             const problem = selectionError(product, chosen);
             if (problem) return setError(problem);
-            onAdd(chosen);
+            onAdd(chosen, removed, note);
             ref.current?.close();
           }}
         >

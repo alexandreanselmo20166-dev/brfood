@@ -6,7 +6,7 @@ import { ProductArt } from "../components/ProductArt";
 import { ProductDialog } from "../components/ProductDialog";
 import { StoreArt } from "../components/StoreArt";
 import { ThemeToggle } from "../components/ThemeToggle";
-import { addItem, cartLines, parseCart, startingPrice, type CartItem } from "../lib/cart";
+import { addItem, cartLines, itemKey, parseCart, startingPrice, type CartItem } from "../lib/cart";
 import { cloudflareContext } from "../lib/context";
 import { DEMO_STORE } from "../lib/demo-menu";
 import { formatBRL } from "../lib/demo-stores";
@@ -77,7 +77,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
   function change(line: CartItem, delta: number) {
     update(
       lines
-        .map((l) => ({ productId: l.productId, optionIds: l.optionIds, quantity: l.quantity + (l === line ? delta : 0) }))
+        .map((l) => ({ productId: l.productId, optionIds: l.optionIds, removed: l.removed, note: l.note, quantity: l.quantity + (l === line ? delta : 0) }))
         .filter((l) => l.quantity > 0 && l.quantity <= 99),
     );
   }
@@ -87,7 +87,6 @@ export default function Store({ loaderData }: Route.ComponentProps) {
   const itemCount = lines.reduce((n, l) => n + l.quantity, 0);
   const areas = store.neighborhoods ?? [];
   const deliveryFrom = areas.length ? Math.min(...areas.map((n) => n.cents)) : (store.fees[0]?.cents ?? null);
-  const choose = (product: Product) => (product.groups.length ? setOpen(product) : update(addItem(items, product.id, [])));
 
   return (
     <div className="store-page" data-text={store.textColor ? "" : undefined} style={{
@@ -134,7 +133,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
                       <p>{product.description}</p>
                       <strong>{startingPrice(product) > product.priceCents && <small>a partir de </small>}{formatBRL(startingPrice(product))}</strong>
                     </div>
-                    <button type="button" className="add" disabled={!ready || !product.available || store.paused} aria-label={`Escolher ${product.name}`} onClick={() => choose(product)}>
+                    <button type="button" className="add" disabled={!ready || !product.available || store.paused} aria-label={`Escolher ${product.name}`} onClick={() => setOpen(product)}>
                       {!product.available ? "Esgotado" : count(product.id) > 0 ? <span key={count(product.id)} className="badge">{count(product.id)}</span> : <span aria-hidden="true">+</span>}
                     </button>
                   </li>
@@ -150,10 +149,11 @@ export default function Store({ loaderData }: Route.ComponentProps) {
           {lines.length === 0 && !ordered && <p className="note">Toque no + de um produto para começar.</p>}
           <ul>
             {lines.map((line) => (
-              <li key={`${line.productId}:${line.optionIds.join()}`}>
+              <li key={itemKey(line)}>
                 <div>
                   <h3>{line.name}</h3>
                   {line.extras.length > 0 && <p>{line.extras.join(", ")}</p>}
+                  {line.changes && <p>{line.changes}</p>}
                   <p className="price">{formatBRL(line.totalCents)}</p>
                 </div>
                 <div className="qty">
@@ -182,7 +182,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
           <strong>{formatBRL(subtotal)}</strong>
         </a>
       )}
-      {open && <ProductDialog key={open.id} product={open} category={categoryOf(open.id)} onClose={() => setOpen(null)} onAdd={(ids) => update(addItem(items, open.id, ids))} />}
+      {open && <ProductDialog key={open.id} product={open} category={categoryOf(open.id)} onClose={() => setOpen(null)} onAdd={(ids, removed, note) => update(addItem(items, open.id, ids, removed, note))} />}
     </div>
   );
 }

@@ -8,6 +8,7 @@ export default [
     route("painel", "routes/panel-home.tsx"),
     route("painel/:slug", "routes/panel-store.tsx"),
     route("painel/:slug/pedidos", "routes/panel-orders.tsx"),
+    route("painel/:slug/clientes", "routes/panel-customers.tsx"),
     route("painel/:slug/produto/:id", "routes/panel-product.tsx"),
   ]),
   route("health", "routes/health.ts"),

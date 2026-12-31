@@ -4,9 +4,10 @@ import { Sheet } from "../components/Sheet";
 import { useSheet } from "../components/useSheet";
 import { ProductArt } from "../components/ProductArt";
 import { ExtraFields, SizeFields } from "../components/ExtraFields";
+import { IngredientsField } from "../components/IngredientsField";
 import { ImageInput } from "../components/ImageInput";
 import { cloudflareContext } from "../lib/context";
-import { readExtras, readSizes } from "../lib/extras";
+import { readExtras, readIngredients, readSizes } from "../lib/extras";
 import { addExtras, addSizes, removeOption } from "../lib/extras.server";
 import { imageUrl } from "../lib/images";
 import { readImage, removeImage, saveImage } from "../lib/images.server";
@@ -23,7 +24,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const db = context.get(dbContext);
   const { store } = await loadStore(db, context.get(userContext).id, params.slug);
   const { data: product, error } = await db.from("products")
-    .select("id,name,description,price_cents,image_path,option_groups(id,name,min_select,max_select,price_rule,position,options(id,name,price_cents,position))")
+    .select("id,name,description,ingredients,price_cents,image_path,option_groups(id,name,min_select,max_select,price_rule,position,options(id,name,price_cents,position))")
     .eq("id", params.id).eq("store_id", store.id).maybeSingle();
   if (error || !product) throw new Response(null, { status: 404 });
   return { slug: store.slug, product, image: imageUrl(context.get(cloudflareContext).env.SUPABASE_URL, product.image_path) };
@@ -49,7 +50,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       case "produto":
         return check(await db.from("products").update({
           name: text(form, "nome", "Nome", 100), description: text(form, "descricao", "Descrição", 500, false),
-          price_cents: money(form, "preco", "Preço"),
+          price_cents: money(form, "preco", "Preço"), ingredients: readIngredients(form),
         }).eq("id", product_id).eq("store_id", store_id).select("id"));
       case "apagar-produto": {
         const image = await current();
@@ -165,6 +166,11 @@ export default function PanelProduct({ loaderData, actionData }: Route.Component
 
       <div className="wrap editor-body">
         {error && !sheet && <p className="error toast" role="alert">{error}</p>}
+        <section aria-labelledby="ingredientes">
+          <h2 id="ingredientes">Ingredientes</h2>
+          <p className="note">{product.ingredients.length ? `O cliente pode tirar: ${product.ingredients.join(", ")}.` : "Liste o que o cliente pode pedir para tirar."}</p>
+          <button type="button" className="pill" onClick={() => setSheet({ kind: "info" })}>Editar ingredientes</button>
+        </section>
         <section aria-labelledby="tamanhos">
           <h2 id="tamanhos">Tamanhos</h2>
           <Stamps options={sizes?.options ?? []} plus="Novo tamanho" onPick={pickSize} onAdd={() => setSheet({ kind: "tamanhos" })} />
@@ -206,6 +212,7 @@ export default function PanelProduct({ loaderData, actionData }: Route.Component
           <Form method="post" className="form">
             <label className="headline">Nome<input name="nome" required maxLength={100} defaultValue={product.name} /></label>
             <label>Descrição<input name="descricao" maxLength={500} defaultValue={product.description} /></label>
+            <IngredientsField value={product.ingredients} />
             {bySize
               ? <><input type="hidden" name="preco" value={moneyInput(product.price_cents)} /><p className="note">O preço deste produto é definido por tamanho.</p></>
               : <Money label="Preço" name="preco" value={moneyInput(product.price_cents)} />}

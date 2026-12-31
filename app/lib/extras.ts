@@ -28,3 +28,12 @@ export function readSizes(form: FormData): Row[] {
   if (sizes.some((s) => s.cents === 0)) throw new FormError("Cada tamanho precisa de um valor maior que zero.");
   return sizes;
 }
+
+/** "cebola, tomate" vira lista, sem repetidos. */
+export function readIngredients(form: FormData): string[] {
+  const names = String(form.get("ingredientes") ?? "").split(/[,;\n]/).map((n) => n.trim()).filter(Boolean);
+  const unique = [...new Set(names)];
+  if (unique.length > 30) throw new FormError("São até 30 ingredientes por produto.");
+  if (unique.some((n) => n.length > 40)) throw new FormError("Cada ingrediente aceita até 40 caracteres. Separe com vírgula.");
+  return unique;
+}

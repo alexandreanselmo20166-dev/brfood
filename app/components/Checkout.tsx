@@ -60,7 +60,7 @@ export function Checkout({ store, lines, subtotal, onSent }: Props) {
   return (
     <fetcher.Form method="post" className="form card" onSubmit={(e) => setDraft(new FormData(e.currentTarget))}>
       <h3>Finalizar pedido</h3>
-      <input type="hidden" name="itens" value={JSON.stringify(lines.map((l) => ({ productId: l.productId, optionIds: l.optionIds, quantity: l.quantity })))} />
+      <input type="hidden" name="itens" value={JSON.stringify(lines.map((l) => ({ productId: l.productId, optionIds: l.optionIds, quantity: l.quantity, removed: l.removed, note: l.note })))} />
       <input type="hidden" name="chave" value={key} />
       <input type="hidden" name="total" value={total} />
       <label>Como receber
@@ -97,7 +97,7 @@ export function Checkout({ store, lines, subtotal, onSent }: Props) {
       </label>
       <label>Observação (troco, sem cebola)<input name="observacao" maxLength={300} /></label>
       <p className="total">Total <strong>{formatBRL(total)}</strong></p>
-      <p className="note">Nome, telefone e endereço vão para a loja, só para atender este pedido.</p>
+      <p className="note">Nome, telefone e endereço ficam no cadastro de clientes desta loja, para atender seus pedidos.</p>
       {fetcher.data && !fetcher.data.ok && <p className="error" role="alert">{fetcher.data.error}</p>}
       <button className="solid" disabled={busy || subtotal < store.minOrderCents}>{busy ? "Enviando" : "Enviar pedido"}</button>
     </fetcher.Form>

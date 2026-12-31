@@ -10,9 +10,10 @@ import { ExtraFields, SizeFields } from "../components/ExtraFields";
 import { CityFields } from "../components/CityFields";
 import { NeighborhoodSearch } from "../components/NeighborhoodSearch";
 import { STATES } from "../lib/places";
+import { IngredientsField } from "../components/IngredientsField";
 import { ImageInput } from "../components/ImageInput";
 import { cloudflareContext } from "../lib/context";
-import { readExtras, readSizes } from "../lib/extras";
+import { readExtras, readIngredients, readSizes } from "../lib/extras";
 import { addExtras, addSizes } from "../lib/extras.server";
 import { imageUrl } from "../lib/images";
 import { readImage, removeImage, saveImage } from "../lib/images.server";
@@ -105,6 +106,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         const product = {
           store_id, category_id: text(form, "categoria", "Categoria", 36), name: text(form, "nome", "Produto", 100),
           description: text(form, "descricao", "Descrição", 500, false), price_cents: sizes.length ? 0 : money(form, "preco", "Preço"),
+          ingredients: readIngredients(form),
         };
         const extras = readExtras(form);
         const photo = await readImage(form, "foto");
@@ -309,6 +311,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
             </section>
 
             <section aria-labelledby="funcionamento">
+              <p><Link className="pill" to="clientes" relative="path">Ver clientes</Link></p>
               <h2 id="funcionamento">Como sua loja funciona</h2>
               <ul className="stamps">
                 {([
@@ -451,6 +454,7 @@ function NewProduct({ category }: { category: string }) {
       <ImageInput name="foto" label="Foto do produto (opcional)" maxSide={1200} />
       <label className="headline">Nome do produto<input name="nome" required maxLength={100} placeholder="Açaí da casa" /></label>
       <label>Descrição<input name="descricao" maxLength={500} placeholder="O que vem nele" /></label>
+      <IngredientsField />
       {!sizes && <Money label="Preço" name="preco" />}
       <div className="pills">
         <button type="button" className="pill" aria-pressed={sizes} onClick={() => setSizes(!sizes)}>Tem tamanhos</button>

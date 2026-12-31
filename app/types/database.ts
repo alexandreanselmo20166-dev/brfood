@@ -291,6 +291,18 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"store_customers": {
+                  Row: {
+                    "address": string | null,"first_order_at": string,"last_order_at": string,"name": string,"neighborhood": string | null,"phone": string,"store_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "address"?: string | null,"name": string,"neighborhood"?: string | null,"phone": string,"store_id": string
+                  }
+                  Update: {
+                    "address"?: string | null,"name"?: string,"neighborhood"?: string | null,"phone"?: string,"store_id"?: string
+                  }
+                  Relationships: []
                 },"order_items": {
                   Row: {
                     "id": string,"name": string,"notes": string | null,"order_id": string,"product_id": string | null,"quantity": number,"unit_price_cents": number
@@ -339,14 +351,14 @@ isOneToOne: false
                   ]
                 },"products": {
                   Row: {
-                    "available": boolean,"category_id": string,"description": string,"id": string,"image_path": string | null,"name": string,"position": number,"price_cents": number,"store_id": string
+                    "available": boolean,"category_id": string,"description": string,"id": string,"image_path": string | null,"ingredients": string[],"name": string,"position": number,"price_cents": number,"store_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "available"?: boolean,"category_id": string,"description"?: string,"id"?: string,"image_path"?: string | null,"name": string,"position"?: number,"price_cents": number,"store_id": string
+                    "available"?: boolean,"category_id": string,"description"?: string,"id"?: string,"image_path"?: string | null,"ingredients"?: string[],"name": string,"position"?: number,"price_cents": number,"store_id": string
                   }
                   Update: {
-                    "available"?: boolean,"category_id"?: string,"description"?: string,"id"?: string,"image_path"?: string | null,"name"?: string,"position"?: number,"price_cents"?: number,"store_id"?: string
+                    "available"?: boolean,"category_id"?: string,"description"?: string,"id"?: string,"image_path"?: string | null,"ingredients"?: string[],"name"?: string,"position"?: number,"price_cents"?: number,"store_id"?: string
                   }
                   Relationships: [
                     {
@@ -500,7 +512,13 @@ isOneToOne: false
                 }
           }
           Views: {
-            [_ in never]: never
+            "store_customer_list": {
+              Row: {
+                "address": string | null,"last_order_at": string | null,"name": string | null,"neighborhood": string | null,"orders_count": number | null,"phone": string | null,"store_id": string | null,"total_cents": number | null
+              }
+              ComputedFields: never
+              Relationships: []
+            }
           }
           Functions: {
             "is_platform_admin":
