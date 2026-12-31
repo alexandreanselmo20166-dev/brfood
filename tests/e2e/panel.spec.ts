@@ -14,6 +14,8 @@ async function accessible(page: Page) {
 
 test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ page, browser, request }) => {
   test.setTimeout(90_000);
+  await page.route("https://servicodados.ibge.gov.br/**", (route) => route.fulfill({ json: [{ nome: "Itu" }] }));
+  await page.route("https://overpass-api.de/**", (route) => route.fulfill({ json: { elements: ["Centro", "Vila Nova", "São Luiz"].map((name) => ({ tags: { name } })) } }));
   await page.goto("/painel");
   await expect(page).toHaveURL(/\/entrar$/);
   await accessible(page);
@@ -173,10 +175,42 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   expect(await size()).toBeGreaterThan(36); // destaque a 100% fica em torno de 32px
 
 
+  // Taxa por bairro: informa a cidade, busca, marca e dá um preço.
+  await page.getByRole("button", { name: "Adicionar bairros" }).click();
+  await sheet.getByRole("button", { name: "Informar a cidade" }).click();
+  await sheet.getByLabel("Estado").selectOption("SP");
+  await sheet.getByLabel("Cidade").fill("Itu");
+  await sheet.getByRole("button", { name: "Salvar dados" }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole("button", { name: "Adicionar bairros" }).click();
+  await sheet.getByLabel("Filtrar bairros").fill("sao");
+  await expect(sheet.getByLabel("Centro")).toBeHidden();
+  await sheet.getByLabel("Filtrar bairros").fill("");
+  await sheet.getByLabel("Centro").check();
+  await sheet.getByLabel("São Luiz").check();
+  await sheet.getByLabel("Taxa para os bairros escolhidos").fill("7,00");
+  await accessible(page);
+  await sheet.getByRole("button", { name: "Salvar 2 bairros" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /São Luiz.*7,00/ })).toBeVisible();
+
+  await customer.reload();
+  await customer.getByRole("button", { name: "Escolher Marmita do dia" }).click();
+  await customer.getByLabel("Média").check();
+  await customer.getByRole("button", { name: /^Adicionar/ }).click();
+  await customer.getByLabel("Bairro").selectOption("São Luiz");
+  await customer.getByLabel("Endereço").fill("Rua das Acácias, 20");
+  await customer.getByLabel("Seu nome").fill("Cliente Bairro");
+  await customer.getByLabel("Telefone com DDD").fill(`11 8${String(Date.now()).slice(-8)}`);
+  await accessible(customer);
+  await customer.getByRole("button", { name: "Enviar pedido" }).click();
+  await expect(customer.getByRole("status").filter({ hasText: "enviado" })).toBeVisible();
+
   await page.getByRole("link", { name: "Ver pedidos" }).click();
   await expect(page.getByText("1x Marmita do dia (Média, Ovo frito)")).toBeVisible();
   await accessible(page);
-  await page.getByRole("button", { name: "Aceitar" }).click();
+  await expect(page.getByText("Rua das Acácias, 20, São Luiz")).toBeVisible();
+  await page.getByRole("button", { name: "Aceitar" }).last().click();
   await expect(page.getByRole("heading", { name: /: Aceito$/ })).toBeVisible();
   await page.goto(panelUrl);
 

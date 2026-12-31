@@ -65,7 +65,8 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
       {actionData?.error && <p className="error toast" role="alert">{actionData.error}</p>}
       {orders.length === 0 && <p>Nenhum pedido ainda. Divulgue o link da loja para os clientes.</p>}
       {orders.map((order) => {
-        const address = (order.delivery_address as { texto?: string } | null)?.texto;
+        const delivery = order.delivery_address as { texto?: string; bairro?: string } | null;
+        const address = delivery && [delivery.texto, delivery.bairro].filter(Boolean).join(", ");
         return (
           <section key={order.id} className="ticket order" data-status={order.status} aria-label={`Pedido ${order.number}`}>
             <h2>Pedido nº {order.number}: {LABEL[order.status] ?? order.status}</h2>

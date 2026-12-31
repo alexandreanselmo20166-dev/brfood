@@ -85,6 +85,8 @@ export default function Store({ loaderData }: Route.ComponentProps) {
   const categoryOf = (id: string) => store.categories.find((c) => c.products.some((p) => p.id === id))?.name ?? "";
   const count = (productId: string) => lines.filter((l) => l.productId === productId).reduce((n, l) => n + l.quantity, 0);
   const itemCount = lines.reduce((n, l) => n + l.quantity, 0);
+  const areas = store.neighborhoods ?? [];
+  const deliveryFrom = areas.length ? Math.min(...areas.map((n) => n.cents)) : (store.fees[0]?.cents ?? null);
   const choose = (product: Product) => (product.groups.length ? setOpen(product) : update(addItem(items, product.id, [])));
 
   return (
@@ -109,7 +111,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
           {store.description && <p className="tagline">{store.description}</p>}
           <dl className="facts">
             <div><dt>Preparo</dt><dd>{store.prepMinutes} min</dd></div>
-            {store.fees[0] && <div><dt>Entrega desde</dt><dd>{formatBRL(store.fees[0].cents)}</dd></div>}
+            {deliveryFrom !== null && <div><dt>Entrega desde</dt><dd>{formatBRL(deliveryFrom)}</dd></div>}
             {store.minOrderCents > 0 && <div><dt>Pedido mínimo</dt><dd>{formatBRL(store.minOrderCents)}</dd></div>}
           </dl>
         </div>

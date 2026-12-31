@@ -7,6 +7,9 @@ import { StoreArt } from "../components/StoreArt";
 import { useSheet } from "../components/useSheet";
 import { ProductArt } from "../components/ProductArt";
 import { ExtraFields, SizeFields } from "../components/ExtraFields";
+import { CityFields } from "../components/CityFields";
+import { NeighborhoodSearch } from "../components/NeighborhoodSearch";
+import { STATES } from "../lib/places";
 import { ImageInput } from "../components/ImageInput";
 import { cloudflareContext } from "../lib/context";
 import { readExtras, readSizes } from "../lib/extras";
@@ -24,14 +27,17 @@ export const middleware: Route.MiddlewareFunction[] = [requireUserMiddleware];
 export async function loader({ params, context }: Route.LoaderArgs) {
   const db = context.get(dbContext);
   const { store, isMember, isAdmin } = await loadStore(db, context.get(userContext).id, params.slug);
-  const [fees, categories] = await Promise.all([
+  const [fees, areas, categories] = await Promise.all([
     db.from("delivery_fee_tiers").select("max_distance_m,fee_cents").eq("store_id", store.id).order("max_distance_m"),
+    db.from("delivery_neighborhoods").select("name,fee_cents").eq("store_id", store.id).order("name"),
     db.from("menu_categories").select("id,name,products(id,name,price_cents,available,position,image_path,option_groups(min_select,options(price_cents)))")
       .eq("store_id", store.id).order("position").order("name"),
   ]);
   if (fees.error) throw fees.error;
   if (categories.error) throw categories.error;
-  return { base: context.get(cloudflareContext).env.SUPABASE_URL, store, isMember, isAdmin, fees: fees.data, categories: categories.data };
+  // Sem a tabela (banco ainda não atualizado) a tela continua funcionando.
+  if (areas.error && areas.error.code !== "PGRST205") throw areas.error;
+  return { base: context.get(cloudflareContext).env.SUPABASE_URL, store, isMember, isAdmin, fees: fees.data, areas: areas.data ?? [], categories: categories.data };
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {
@@ -57,7 +63,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         }).eq("id", store_id).select("id"));
       }
       case "loja": {
+        const state = text(form, "estado", "Estado", 2, false);
+        if (state && !(STATES as readonly string[]).includes(state)) throw new FormError("Escolha um estado.");
         return check(await db.from("stores").update({
+          state: state || null, city: text(form, "cidade", "Cidade", 80, false),
           name: text(form, "nome", "Nome", 80),
           phone: text(form, "whatsapp", "WhatsApp", 20, false) || null,
           pix_key: text(form, "pix", "Chave Pix", 140, false) || null,
@@ -66,6 +75,16 @@ export async function action({ request, params, context }: Route.ActionArgs) {
           prep_time_minutes: integer(form, "preparo", "Tempo de preparo", 1, 240),
         }).eq("id", store_id).select("id"));
       }
+      case "bairros": {
+        const names = [...new Set(form.getAll("bairro").map((n) => String(n).trim()).filter(Boolean))];
+        if (names.length === 0) throw new FormError("Marque ou digite pelo menos um bairro.");
+        if (names.length > 300 || names.some((n) => n.length < 2 || n.length > 80)) throw new FormError("Confira os nomes dos bairros.");
+        const fee_cents = money(form, "valor", "Taxa");
+        return check(await db.from("delivery_neighborhoods").upsert(names.map((name) => ({ store_id, name, fee_cents }))).select("store_id"));
+      }
+      case "apagar-bairro":
+        return check(await db.from("delivery_neighborhoods").delete().eq("store_id", store_id)
+          .eq("name", text(form, "id", "Bairro", 80)).select("store_id"));
       case "taxa":
         return check(await db.from("delivery_fee_tiers").upsert({
           store_id, max_distance_m: integer(form, "km", "Distância em km", 1, 50) * 1000, fee_cents: money(form, "valor", "Taxa"),
@@ -138,12 +157,13 @@ function fromPrice(p: { price_cents: number; option_groups: { min_select: number
 }
 
 type Open =
-  | { kind: "capa" | "logo" | "estilo" | "dados" | "faixa" | "categoria" }
+  | { kind: "capa" | "logo" | "estilo" | "dados" | "faixa" | "categoria" | "bairros" }
+  | { kind: "bairro"; name: string; cents: number }
   | { kind: "produto"; id: string; name: string }
   | { kind: "taxa"; meters: number; cents: number };
 
 export default function PanelStore({ loaderData, actionData }: Route.ComponentProps) {
-  const { base, store, isMember, isAdmin, fees, categories } = loaderData;
+  const { base, store, isMember, isAdmin, fees, areas, categories } = loaderData;
   const logo = imageUrl(base, store.logo_path);
   const cover = imageUrl(base, store.cover_path);
   const saved: Style = {
@@ -163,7 +183,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
     { done: categories.length > 0, label: "Criar uma categoria", open: () => setSheet({ kind: "categoria" }) },
     { done: categories.some((c) => c.products.length > 0), label: "Cadastrar um produto",
       open: () => setSheet(firstCategory ? { kind: "produto", id: firstCategory.id, name: firstCategory.name } : { kind: "categoria" }) },
-    { done: fees.length > 0, label: "Definir a taxa de entrega", open: () => setSheet({ kind: "faixa" }) },
+    { done: fees.length > 0 || areas.length > 0, label: "Definir a taxa de entrega", open: () => setSheet({ kind: "bairros" }) },
     { done: !!store.phone, label: "Informar o WhatsApp", open: () => setSheet({ kind: "dados" }) },
     { done: published, label: "Publicar" },
   ];
@@ -263,6 +283,19 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
 
             <section aria-labelledby="entrega">
               <h2 id="entrega">Entrega</h2>
+              <h3>Por bairro</h3>
+              <ul className="stamps">
+                {areas.map((n) => (
+                  <li key={n.name}>
+                    <button type="button" className="stamp" onClick={() => setSheet({ kind: "bairro", name: n.name, cents: n.fee_cents })}>
+                      <small>{n.name}</small><strong>{formatBRL(n.fee_cents)}</strong>
+                    </button>
+                  </li>
+                ))}
+                <li><button type="button" className="stamp empty" onClick={() => setSheet({ kind: "bairros" })}><span aria-hidden="true">+</span>Adicionar bairros</button></li>
+              </ul>
+              <h3>Por distância</h3>
+              {areas.length > 0 && <p className="note">Desligada: com bairros cadastrados, o cliente escolhe o bairro.</p>}
               <ul className="stamps">
                 {fees.map((f) => (
                   <li key={f.max_distance_m}>
@@ -280,6 +313,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
               <ul className="stamps">
                 {([
                   ["WhatsApp", store.phone ?? "não informado"], ["Chave Pix", store.pix_key ?? "não informada"],
+                  ["Cidade", store.city ? [store.city, store.state].filter(Boolean).join(", ") : "não informada"],
                   ["Pedido mínimo", store.min_order_cents ? formatBRL(store.min_order_cents) : "sem mínimo"], ["Preparo", `${store.prep_time_minutes} min`],
                 ] as const).map(([label, value]) => (
                   <li key={label}><button type="button" className="stamp" onClick={() => setSheet({ kind: "dados" })}><small>{label}</small><strong>{value}</strong></button></li>
@@ -309,7 +343,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
           <Form method="post"><button className="pill strong" name="intent" value="publicar">Publicar loja</button></Form>
         ) : <span className="note">Avise o administrador para publicar.</span>}
       </nav>
-      {actionData && !error && !sheet && <p key={JSON.stringify([store, categories, fees])} className="flash" role="status">Salvo</p>}
+      {actionData && !error && !sheet && <p key={JSON.stringify([store, categories, fees, areas])} className="flash" role="status">Salvo</p>}
 
       {(sheet?.kind === "capa" || sheet?.kind === "logo") && (
         <Sheet title={sheet.kind === "capa" ? "Capa da loja" : "Logo da loja"} error={error} onClose={close}>
@@ -364,11 +398,37 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
           </Form>
         </Sheet>
       )}
+      {sheet?.kind === "bairros" && (
+        <Sheet title="Adicionar bairros" error={error} onClose={close}>
+          {store.city && store.state
+            ? <NeighborhoodSearch state={store.state} city={store.city} added={areas.map((n) => n.name)} />
+            : (
+              <>
+                <p>Primeiro diga em qual cidade sua loja fica, para eu buscar os bairros.</p>
+                <button type="button" className="solid big" onClick={() => setSheet({ kind: "dados" })}>Informar a cidade</button>
+              </>
+            )}
+        </Sheet>
+      )}
+      {sheet?.kind === "bairro" && (
+        <Sheet title={sheet.name} error={error} onClose={close}>
+          <Form method="post" className="form" preventScrollReset>
+            <input type="hidden" name="bairro" value={sheet.name} />
+            <Money label="Taxa" name="valor" value={moneyInput(sheet.cents)} required />
+            <button className="solid big" name="intent" value="bairros">Salvar taxa</button>
+          </Form>
+          <Form method="post" preventScrollReset>
+            <input type="hidden" name="id" value={sheet.name} />
+            <button className="link-button" name="intent" value="apagar-bairro">Excluir este bairro</button>
+          </Form>
+        </Sheet>
+      )}
       {sheet?.kind === "dados" && (
         <Sheet title="Informações da loja" error={error} onClose={close}>
           <Form method="post" className="form" preventScrollReset>
             <label className="headline">Nome<input name="nome" required maxLength={80} defaultValue={store.name} /></label>
             <label>Descrição<input name="descricao" maxLength={500} defaultValue={store.description} /></label>
+            <CityFields state={store.state ?? ""} city={store.city} />
             <label>WhatsApp que recebe os pedidos<input name="whatsapp" inputMode="tel" maxLength={20} placeholder="11 99999-0000" defaultValue={store.phone ?? ""} /></label>
             <label>Chave Pix (opcional)<input name="pix" maxLength={140} defaultValue={store.pix_key ?? ""} /></label>
             <Money label="Pedido mínimo" name="minimo" value={moneyInput(store.min_order_cents)} />
