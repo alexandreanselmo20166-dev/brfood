@@ -12,7 +12,7 @@ export const requireAdminMiddleware: MiddlewareFunction<Response> = async ({ con
   return next();
 };
 
-export async function read<T>(db: Db, name: "admin_overview" | "admin_stores" | "admin_people"): Promise<T> {
+export async function read<T>(db: Db, name: "admin_overview" | "admin_stores" | "admin_people" | "admin_requests"): Promise<T> {
   const { data: result, error } = await db.rpc(name);
   if (error) throw error;
   return result as T;

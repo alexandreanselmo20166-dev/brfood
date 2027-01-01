@@ -13,20 +13,26 @@ if (existsSync(".dev.vars")) throw new Error("Já existe .dev.vars; mova o arqui
 const email = `painel-${Date.now()}@teste.local`;
 const password = randomUUID();
 const secret = value("SECRET_KEY");
-const response = await fetch(`${url}/auth/v1/admin/users`, {
-  method: "POST",
-  headers: { apikey: secret, "Content-Type": "application/json" },
-  body: JSON.stringify({ email, password, email_confirm: true }),
-});
-if (!response.ok) throw new Error(`Não criou o usuário de teste: ${response.status}`);
-const { id } = await response.json();
+const createUser = async (address) => {
+  const response = await fetch(`${url}/auth/v1/admin/users`, {
+    method: "POST",
+    headers: { apikey: secret, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: address, password, email_confirm: true }),
+  });
+  if (!response.ok) throw new Error(`Não criou o usuário de teste: ${response.status}`);
+  return response.json();
+};
+const { id } = await createUser(email);
+// Conta que existe, mas não foi aprovada: não pode abrir o painel.
+const outsider = `sem-aprovacao-${Date.now()}@teste.local`;
+await createUser(outsider);
 run("docker", ["exec", "supabase_db_brfood", "psql", "-U", "postgres", "-c", `insert into private.platform_admins values ('${id}')`]);
 
 writeFileSync(".dev.vars", `SUPABASE_URL=${url}\nSUPABASE_PUBLISHABLE_KEY=${value("PUBLISHABLE_KEY")}\n`);
 try {
   run("npx", ["playwright", "test", "panel.spec.ts", "--trace", "off"], {
     stdio: "inherit",
-    env: { ...process.env, PANEL_EMAIL: email, PANEL_PASSWORD: password },
+    env: { ...process.env, PANEL_EMAIL: email, PANEL_OUTSIDER: outsider, PANEL_PASSWORD: password },
   });
 } finally {
   rmSync(".dev.vars", { force: true });

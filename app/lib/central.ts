@@ -28,3 +28,8 @@ export function personChip(person: Person): Chip {
 }
 
 export const brDate = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+
+export type StoreRequest = {
+  id: string; store_name: string; contact_name: string; email: string; whatsapp: string; city: string;
+  status: "pendente" | "aprovado" | "recusado"; created_at: string;
+};

@@ -20,6 +20,7 @@ export default function Privacy() {
       <ul>
         <li>No pedido: nome, telefone, endereço de entrega, bairro, itens, observações e forma de pagamento escolhida.</li>
         <li>Na conta: nome, telefone, endereço e os últimos pedidos. A senha é guardada embaralhada, de um jeito que não permite lê-la.</li>
+        <li>No cadastro de loja: nome da loja, seu nome, e-mail, WhatsApp e cidade, usados para analisar o pedido e entrar em contato.</li>
         <li>Se você entrar com o Google: recebemos seu nome, e-mail e foto de perfil. Não recebemos sua senha do Google, nem acesso a e-mails, contatos ou arquivos.</li>
       </ul>
       <p>Não recebemos dados de cartão: o pagamento é feito direto com a loja.</p>

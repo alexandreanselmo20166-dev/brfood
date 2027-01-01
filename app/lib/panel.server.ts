@@ -36,6 +36,13 @@ export const sessionMiddleware: MiddlewareFunction<Response> = async ({ request,
 export const requireUserMiddleware: MiddlewareFunction<Response> = async ({ context }, next) => {
   const { data: auth } = await context.get(dbContext).auth.getUser(); // confere com o servidor de Auth
   if (!auth.user) throw redirect("/entrar");
+  // Ter conta não basta: sem aprovação do administrador, ninguém abre o painel.
+  const access = await context.get(dbContext).rpc("panel_access");
+  if (access.error) throw access.error;
+  if (!access.data) {
+    await context.get(dbContext).auth.signOut({ scope: "local" });
+    throw redirect("/entrar?aguardando=1");
+  }
   context.set(userContext, auth.user);
   return next();
 };

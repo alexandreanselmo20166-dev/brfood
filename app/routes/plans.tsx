@@ -39,6 +39,7 @@ export default function Plans() {
             </li>
           ))}
         </ul>
+        <p><Link to="/cadastro" className="sign-link">Quer começar? Cadastre a sua loja</Link></p>
         <section className="closing" aria-labelledby="contato">
           <h2 id="contato">Fale com a gente</h2>
           {CONTACT_WHATSAPP ? (

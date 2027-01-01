@@ -1,4 +1,4 @@
-import { data, Form, redirect, useNavigation } from "react-router";
+import { data, Form, Link, redirect, useNavigation, useSearchParams } from "react-router";
 import { dbContext } from "../lib/panel.server";
 import type { Route } from "./+types/login";
 
@@ -21,6 +21,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 
 export default function Login({ actionData }: Route.ComponentProps) {
   const busy = useNavigation().state !== "idle";
+  const [query] = useSearchParams();
   return (
     <div className="split">
       <header className="split-sign">
@@ -28,13 +29,16 @@ export default function Login({ actionData }: Route.ComponentProps) {
         <p>Entre para cuidar do cardápio e acompanhar o que chegou.</p>
       </header>
       <div className="split-form">
+        {query.has("aguardando") && <p className="error" role="alert">Esse e-mail ainda não foi aprovado. Se você já pediu o cadastro, aguarde o nosso aviso.</p>}
+        {query.get("google") === "erro" && <p className="error" role="alert">Não foi possível entrar com o Google. Tente de novo.</p>}
+        <a className="ghost google" href="/entrar/google">Entrar com Google</a>
         <Form method="post" className="form">
           <label>E-mail<input name="email" type="email" autoComplete="username" required /></label>
           <label>Senha<input name="senha" type="password" autoComplete="current-password" required /></label>
           {actionData?.error && <p className="error" role="alert">{actionData.error}</p>}
           <button className="solid big" disabled={busy}>Entrar</button>
         </Form>
-        <p className="note">O acesso é criado por quem administra o serviço.</p>
+        <p className="note">Ainda não tem acesso? <Link to="/cadastro">Cadastre a sua loja</Link>.</p>
       </div>
     </div>
   );
