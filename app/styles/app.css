@@ -25,6 +25,7 @@ a { color: var(--primary); }
 @media (min-width: 64rem) { .lead { grid-template-columns: 1fr 24rem; align-items: end; gap: var(--s7); } }
 .hero .bar { display: flex; justify-content: space-between; align-items: center; gap: var(--s4); }
 .theme { flex: none; font-size: 0.875rem; min-height: var(--touch); padding-inline: var(--s4); border: 1px solid #fbfcff80; border-radius: 2rem; background: none; color: inherit; font: inherit; cursor: pointer; }
+.theme.compact { display: grid; place-items: center; width: var(--touch); padding: 0; }
 .hero h1 { font-size: var(--step-3); max-width: 14ch; margin-block: var(--s4); }
 .search { display: flex; gap: var(--s2); max-width: 34rem; }
 .search input { flex: 1; min-width: 0; min-height: 3rem; padding-inline: var(--s4); border: 0; border-radius: 1.5rem 0 0 1.5rem; background: var(--louca); color: var(--noite); font: inherit; }
