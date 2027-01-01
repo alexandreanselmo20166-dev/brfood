@@ -92,3 +92,22 @@ details[open] > summary { background: var(--ground); }
 .btn.danger { color: light-dark(#a01c1c, #ffb4ab); }
 .empty-row { padding: var(--s4); color: var(--soft); }
 .alert { margin-bottom: var(--s3); padding: var(--s3) var(--s4); border: 2px solid light-dark(#a01c1c, #ffb4ab); border-radius: 8px; }
+
+/* gestão da loja */
+.central .filters a { display: inline-flex; align-items: center; min-height: var(--touch); padding-inline: var(--s4); border: 1px solid var(--edge); border-radius: 8px; background: var(--card); color: var(--ink); font-weight: 600; font-size: 0.875rem; text-decoration: none; }
+.central .filters a[aria-current="true"] { background: var(--ink); border-color: var(--ink); color: var(--card); }
+.hint { color: var(--soft); font-size: 0.8125rem; margin: 0 0 var(--s3); }
+.kpis small { display: block; font-size: 0.75rem; font-weight: 600; }
+.up { color: light-dark(#0f6a45, #8fe3b0); }
+.down { color: light-dark(#a01c1c, #ffb4ab); }
+.chart.dense { gap: 2px; }
+.chart.dense small { font-size: 0.625rem; }
+.chart-note { margin: 0; padding: 0 var(--s4) var(--s4); color: var(--soft); font-size: 0.8125rem; }
+.row h2 { padding: 0; font-size: 0.9375rem; overflow-wrap: anywhere; }
+.month { margin-bottom: var(--s4); }
+.balance dl { display: grid; gap: var(--s2); margin: 0 0 var(--s3); }
+.balance dl div { display: flex; justify-content: space-between; gap: var(--s3); }
+.balance dd { margin: 0; font-weight: 600; white-space: nowrap; }
+.balance .result { border-top: 2px solid var(--ink); padding-top: var(--s3); font-size: 1.25rem; font-weight: 800; }
+.balance .result dd { font-weight: 800; color: light-dark(#0f6a45, #8fe3b0); }
+.balance .result[data-negative] dd { color: light-dark(#a01c1c, #ffb4ab); }

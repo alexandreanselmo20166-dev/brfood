@@ -469,7 +469,13 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"store_private": {
+                },"store_expenses": {
+Row: { "amount_cents": number, "created_at": string, "day": string, "description": string, "id": string, "store_id": string }
+Insert: { "amount_cents": number, "created_at"?: string, "day": string, "description": string, "id"?: string, "store_id": string }
+Update: { "amount_cents"?: number, "created_at"?: string, "day"?: string, "description"?: string, "id"?: string, "store_id"?: string }
+Relationships: []
+},
+"store_private": {
                   Row: {
                     "cnpj": string | null,"commission_bps": number | null,"legal_name": string | null,"payment_account_ref": string | null,"review_reason": string | null,"store_id": string
                   }
@@ -541,6 +547,9 @@ isOneToOne: false
                            },
 "admin_add_owner":
 { Args: { "p_email": string,"p_store": string }; Returns: undefined
+                           },
+"store_report":
+{ Args: { "p_from": string,"p_store": string,"p_to": string }; Returns: Json
                            },
 "can_create_store":
 { Args: Record<PropertyKey, never>; Returns: boolean
