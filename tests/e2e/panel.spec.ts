@@ -192,7 +192,7 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await expect(customer.locator(".store-hero")).toHaveCSS("color", "rgb(255, 194, 26)");
   await expect(customer.locator(".store-hero")).toHaveCSS("background-color", "rgb(91, 31, 110)");
   const size = () => customer.locator(".dish h3").first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
-  expect(await size()).toBeGreaterThan(36); // destaque a 100% fica em torno de 32px
+  expect(await size()).toBeGreaterThan(24); // destaque a 100% tem 22px
 
 
   await customer.reload();
