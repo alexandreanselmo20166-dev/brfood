@@ -1,0 +1,40 @@
+/* Direção "Azulejo". Componentes usam só os tokens semânticos, nunca hex. */
+:root {
+  /* paleta: os azulejos usam estas cores nos dois temas */
+  --cobalto: #1b3fb5;
+  --folha: #1f7a4d;
+  --manga: #ffa41b;
+  --louca: #fbfcff;
+  --noite: #0e1433;
+
+  color-scheme: light dark;
+  --bg: light-dark(var(--louca), var(--noite));
+  --surface: light-dark(#ffffff, #18204a);
+  --text: light-dark(var(--noite), #eef1ff);
+  --muted: light-dark(#4a5278, #b3bbe0);
+  --primary: light-dark(var(--cobalto), #a9bbff);
+  --on-primary: light-dark(var(--louca), var(--noite));
+  --hero: light-dark(var(--cobalto), #16286f);
+  --on-hero: var(--louca);
+  --accent: var(--manga);
+  --on-accent: var(--noite);
+  --line: light-dark(#1b3fb533, #a9bbff33);
+  --wash-a: light-dark(#e9edfb, #202b63);
+  --wash-b: light-dark(#e8f3ec, #173a35);
+
+  --font-display: "Bricolage", "Bricolage-fallback", sans-serif;
+  --font-text: "Instrument", "Instrument-fallback", sans-serif;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: clamp(1.5rem, 1.3rem + 1vw, 2rem);
+  --step-3: clamp(2.375rem, 1.5rem + 4vw, 4.5rem);
+
+  --s1: 0.25rem; --s2: 0.5rem; --s3: 0.75rem; --s4: 1rem; --s5: 1.5rem; --s6: 2rem; --s7: 3rem;
+  --radius-leaf: 2.5rem;
+  --touch: 2.75rem;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --fast: 140ms;
+  --slow: 400ms;
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }

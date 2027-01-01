@@ -1,0 +1,292 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+// Precisa do Supabase local: rode "npm run test:e2e:painel".
+const email = process.env.PANEL_EMAIL ?? "";
+const password = process.env.PANEL_PASSWORD ?? "";
+test.skip(!email, "sem Supabase local");
+
+async function accessible(page: Page) {
+  // Espera as animações de entrada: no meio delas o texto ainda está transparente.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)));
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+  expect(violations).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
+}
+
+test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ page, browser, request }) => {
+  test.setTimeout(90_000);
+  await page.route("https://servicodados.ibge.gov.br/**", (route) => route.fulfill({ json: [{ nome: "Itu" }] }));
+  await page.route("https://overpass-api.de/**", (route) => route.fulfill({ json: { elements: ["Centro", "Vila Nova", "São Luiz"].map((name) => ({ tags: { name } })) } }));
+  await page.goto("/painel");
+  await expect(page).toHaveURL(/\/entrar$/);
+  await accessible(page);
+  await page.getByLabel("E-mail").fill(email);
+  await page.getByLabel("Senha").fill("errada-123");
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("alert")).toContainText("não conferem");
+  await page.getByLabel("Senha").fill(password);
+  await page.getByRole("button", { name: "Entrar" }).click();
+
+  const name = `Marmitaria Teste ${Date.now()}`;
+  const sheet = page.getByRole("dialog");
+  await page.getByRole("button", { name: "Nova loja" }).click();
+  await sheet.getByLabel("Nome da loja").fill(name);
+  await sheet.getByRole("button", { name: "Criar loja" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
+  const panelUrl = page.url();
+  const link = `/loja/${panelUrl.split("/").pop()}`;
+  expect((await request.get(link)).status()).toBe(404); // rascunho não é público
+
+  // Logo e capa: toca na imagem, escolhe o arquivo e salva.
+  const picture = { name: "foto.png", mimeType: "image/png", buffer: await page.screenshot() };
+  for (const [open, field, button] of [["Colocar logo", "Logo da loja", "Salvar logo"], ["Trocar capa", "Capa (fundo do topo)", "Salvar capa"]] as const) {
+    await page.getByRole("button", { name: open }).click();
+    await sheet.getByLabel(field).setInputFiles(picture);
+    await sheet.getByRole("button", { name: button }).click();
+    await expect(sheet).toHaveCount(0);
+  }
+  await expect(page.getByRole("button", { name: "Trocar logo" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Nova categoria" }).click();
+  await sheet.getByLabel("Nome da categoria").fill("Marmitas");
+  await sheet.getByRole("button", { name: "Criar categoria" }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole("button", { name: "Novo produto em Marmitas" }).click();
+  await sheet.getByLabel("Nome do produto").fill("Marmita do dia");
+  await sheet.getByLabel("Ingredientes que o cliente pode tirar").fill("Cebola, Salada");
+  await sheet.getByLabel("Preço", { exact: true }).fill("abc");
+  await sheet.getByRole("button", { name: "Adicionar produto" }).click();
+  await expect(sheet.getByRole("alert")).toContainText("49,90"); // com erro, a folha continua aberta
+  await sheet.getByLabel("Preço", { exact: true }).fill("0");
+  await sheet.getByLabel("Foto do produto (opcional)").setInputFiles(picture);
+  await sheet.getByRole("button", { name: "Tem adicionais" }).click();
+  await sheet.getByLabel("Adicional 1", { exact: true }).fill("Ovo frito");
+  await sheet.getByLabel("Valor do adicional 1").fill("3,00");
+  await accessible(page);
+  await sheet.getByRole("button", { name: "Adicionar produto" }).click();
+  await expect(sheet).toHaveCount(0);
+  await accessible(page);
+
+  await page.getByRole("link", { name: "Marmita do dia" }).click();
+  await page.getByRole("button", { name: "Novo tamanho" }).click();
+  await sheet.getByLabel("Tamanho 1", { exact: true }).fill("Média");
+  await sheet.getByLabel("Valor do tamanho 1").fill("22,50");
+  await sheet.getByRole("button", { name: "Salvar tamanhos" }).click();
+  await expect(page.getByRole("button", { name: /Média.*22,50/ })).toBeVisible();
+  await accessible(page);
+  await page.goto(panelUrl);
+  await page.getByRole("button", { name: "Publicar loja" }).click();
+  await expect(page.getByRole("button", { name: "Copiar link" })).toBeVisible();
+
+  const customer = await (await browser.newContext()).newPage();
+  await customer.goto(link);
+  await expect(customer.getByText("a partir de R$ 22,50")).toBeVisible();
+
+  await page.getByRole("button", { name: /^WhatsApp/ }).click();
+  await sheet.getByLabel("WhatsApp que recebe os pedidos").fill("11 99999-0000");
+  await sheet.getByRole("button", { name: "Salvar dados" }).click();
+  await expect(sheet).toHaveCount(0);
+  // Taxa por bairro: informa a cidade, busca, marca e dá um preço.
+  await page.getByRole("button", { name: "Adicionar bairros" }).click();
+  await sheet.getByRole("button", { name: "Informar a cidade" }).click();
+  await sheet.getByLabel("Estado").selectOption("SP");
+  await sheet.getByLabel("Cidade").fill("Itu");
+  await sheet.getByRole("button", { name: "Salvar dados" }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole("button", { name: "Adicionar bairros" }).click();
+  await sheet.getByLabel("Filtrar bairros").fill("sao");
+  await expect(sheet.getByLabel("Centro")).toBeHidden();
+  await sheet.getByLabel("Filtrar bairros").fill("");
+  await sheet.getByLabel("Centro").check();
+  await sheet.getByLabel("São Luiz").check();
+  await sheet.getByLabel("Taxa para os bairros escolhidos").fill("5,00");
+  await accessible(page);
+  await sheet.getByRole("button", { name: "Salvar 2 bairros" }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /São Luiz.*5,00/ })).toBeVisible();
+
+  // Pausar e voltar a receber pedidos com um toque.
+  const receiving = page.getByRole("switch", { name: "Receber pedidos" });
+  await receiving.click();
+  await expect(receiving).toHaveAttribute("aria-checked", "false");
+  await receiving.click();
+  await expect(receiving).toHaveAttribute("aria-checked", "true");
+
+  await customer.reload();
+  for (const image of [customer.getByAltText(/^Logo de/), customer.locator("img.mural"), customer.locator("img.art-photo")]) {
+    await image.scrollIntoViewIfNeeded();
+    await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
+  }
+  await customer.getByRole("button", { name: "Escolher Marmita do dia" }).click();
+  await customer.getByLabel("Média").check();
+  await customer.getByLabel(/Ovo frito/).check();
+  await customer.getByRole("button", { name: /^Adicionar/ }).click();
+  await expect(customer.getByLabel("Distância até a loja")).toHaveCount(0);
+  await customer.getByLabel("Bairro").selectOption("Centro");
+  await customer.getByLabel("Rua").fill("Rua das Flores");
+  await customer.getByLabel("Número").fill("10");
+  await customer.getByLabel("Ponto de referência").fill("Ao lado da praça");
+  await customer.getByLabel("Seu nome").fill("Cliente Teste");
+  await customer.getByLabel("Telefone com DDD").fill(`11 9${String(Date.now()).slice(-8)}`);
+  await accessible(customer);
+  await customer.getByRole("button", { name: "Enviar pedido" }).click();
+  await expect(customer.getByRole("status").filter({ hasText: "enviado" })).toContainText("30,50");
+  await expect(customer.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", /wa\.me\/5511999990000\?text=/);
+
+  // Produto vendido por tamanho: cada um com o seu preço final.
+  await page.getByRole("button", { name: "Novo produto em Marmitas" }).click();
+  await sheet.getByLabel("Nome do produto").fill("Açaí especial");
+  await sheet.getByRole("button", { name: "Tem tamanhos" }).click();
+  await sheet.getByLabel("Tamanho 1", { exact: true }).fill("300 ml");
+  await sheet.getByLabel("Valor do tamanho 1").fill("14,00");
+  await sheet.getByLabel("Tamanho 2", { exact: true }).fill("500 ml");
+  await sheet.getByLabel("Valor do tamanho 2").fill("19,00");
+  await sheet.getByRole("button", { name: "Adicionar produto" }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole("link", { name: "Açaí especial" }).click();
+  await page.getByRole("button", { name: /500 ml/ }).click();
+  await sheet.getByLabel("Valor", { exact: true }).fill("21,00");
+  await sheet.getByRole("button", { name: "Salvar valor" }).click();
+  await expect(page.getByRole("button", { name: /500 ml.*21,00/ })).toBeVisible();
+
+  await customer.reload();
+  await customer.getByRole("button", { name: "Escolher Açaí especial" }).click();
+  await expect(customer.getByRole("dialog")).not.toContainText("+ R$ 21,00");
+  await customer.getByLabel("500 ml").check();
+  await expect(customer.getByRole("button", { name: /^Adicionar/ })).toContainText("21,00");
+  await customer.getByRole("button", { name: "Voltar" }).click();
+
+  // Excluir os tamanhos devolve um preço ao produto, que não passa a sair de graça.
+  for (const size of ["500 ml", "300 ml"]) {
+    await page.getByRole("button", { name: new RegExp(size) }).click();
+    await sheet.getByRole("button", { name: `Excluir ${size}` }).click();
+    await expect(page.getByRole("button", { name: new RegExp(size) })).toHaveCount(0);
+  }
+  await expect(page.getByText("R$ 14,00")).toBeVisible();
+  await page.goto(panelUrl);
+
+  // Cores e letras: arrasta na paleta, ajusta o tamanho e confere na página do cliente.
+  await page.getByRole("button", { name: "Cores e letras" }).click();
+  const area = page.getByRole("slider", { name: "Tom de Cor da loja" });
+  await area.scrollIntoViewIfNeeded();
+  const box = (await area.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  const code = page.getByRole("group", { name: "Cor da loja" }).getByLabel("Código");
+  const before = await code.inputValue();
+  await page.mouse.click(box.x + box.width * 0.9, box.y + box.height * 0.6);
+  await expect(code).not.toHaveValue(before);
+  await code.fill("#5b1f6e");
+  await page.getByLabel("Escolher a cor das letras do topo").check();
+  await page.getByRole("group", { name: "Cor das letras do topo" }).getByLabel("Código").fill("#ffc21a");
+  await page.getByLabel("Escolher a cor das letras do cardápio").check();
+  await page.getByLabel(/Tamanho dos títulos/).fill("120");
+  await page.getByLabel(/Tamanho dos textos/).fill("110");
+  await accessible(page);
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST"),
+    page.getByRole("button", { name: "Salvar cores e letras" }).click(),
+  ]);
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator(".store-hero")).toHaveCSS("background-color", "rgb(91, 31, 110)");
+  await customer.reload();
+  await expect(customer.locator(".store-hero")).toHaveCSS("color", "rgb(255, 194, 26)");
+  await expect(customer.locator(".store-hero")).toHaveCSS("background-color", "rgb(91, 31, 110)");
+  const size = () => customer.locator(".dish h3").first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  expect(await size()).toBeGreaterThan(36); // destaque a 100% fica em torno de 32px
+
+
+  await customer.reload();
+  // Conta do cliente nesta loja: cria, sai e entra de novo.
+  const phone = `11 8${String(Date.now()).slice(-8)}`;
+  const account = customer.getByRole("dialog");
+  await customer.getByRole("button", { name: "Entrar ou cadastrar" }).click();
+  // O botão do Google leva ao Supabase, com o retorno para esta loja.
+  const href = await account.getByRole("link", { name: "Continuar com Google" }).getAttribute("href");
+  const start = await customer.request.get(href ?? "", { maxRedirects: 0 });
+  expect(start.status()).toBe(302);
+  expect(start.headers().location).toContain("/auth/v1/authorize?provider=google");
+  await account.getByLabel("Seu nome").fill("Cliente Bairro");
+  await account.getByLabel("Telefone com DDD").fill(phone);
+  await account.getByLabel(/^Senha/).fill("segredo-123");
+  await accessible(customer);
+  await account.getByRole("button", { name: "Criar cadastro" }).click();
+  // Logo depois de entrar, o endereço é obrigatório.
+  await expect(account.getByRole("heading", { name: "Seu endereço de entrega" })).toBeVisible();
+  await expect(account.getByRole("button", { name: "Fechar" })).toHaveCount(0);
+  await customer.keyboard.press("Escape");
+  await expect(account).toBeVisible();
+  await account.getByLabel("Bairro").selectOption("Centro");
+  await account.getByLabel("Rua").fill("Rua do Cadastro");
+  await account.getByLabel("Número").fill("1");
+  await account.getByLabel("Ponto de referência").fill("Portão azul");
+  await accessible(customer);
+  await account.getByRole("button", { name: "Salvar endereço" }).click();
+  await expect(account).toHaveCount(0);
+  await expect(customer.getByRole("button", { name: "Minha conta (Cliente)" })).toBeVisible();
+  await customer.getByRole("button", { name: "Minha conta (Cliente)" }).click();
+  await expect(account).toContainText("Rua do Cadastro, nº 1. Ref.: Portão azul, Centro");
+  await account.getByRole("button", { name: "Sair da conta" }).click();
+  await customer.getByRole("button", { name: "Entrar ou cadastrar" }).click();
+  await account.getByRole("button", { name: "Já tenho cadastro" }).click();
+  await account.getByLabel("Telefone com DDD").fill(phone);
+  await account.getByLabel(/^Senha/).fill("errada-123");
+  await account.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(account.getByRole("alert")).toContainText("não conferem");
+  await account.getByLabel(/^Senha/).fill("segredo-123");
+  await account.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(account).toHaveCount(0);
+  await expect(customer.getByRole("button", { name: "Minha conta (Cliente)" })).toBeVisible();
+
+  await customer.getByRole("button", { name: "Escolher Marmita do dia" }).click();
+  await customer.getByLabel("Média").check();
+  await customer.getByLabel("Cebola").uncheck();
+  await customer.getByLabel("Alguma observação?").fill("sem pressa");
+  await accessible(customer);
+  await customer.getByRole("button", { name: /^Adicionar/ }).click();
+  await expect(customer.locator("#carrinho")).toContainText("Sem Cebola. sem pressa");
+  await customer.getByLabel("Bairro").selectOption("São Luiz");
+  await customer.getByLabel("Rua").fill("Rua das Acácias");
+  await customer.getByLabel("Número").fill("20");
+  await customer.getByLabel("Ponto de referência").fill("Perto da escola");
+  await expect(customer.getByLabel("Seu nome")).toHaveValue("Cliente Bairro");
+  await accessible(customer);
+  await customer.getByRole("button", { name: "Enviar pedido" }).click();
+  await expect(customer.getByRole("status").filter({ hasText: "enviado" })).toBeVisible();
+  // O endereço do pedido fica guardado na conta.
+  await customer.reload();
+  await customer.getByRole("button", { name: "Minha conta (Cliente)" }).click();
+  await expect(account).toContainText("Rua das Acácias, nº 20. Ref.: Perto da escola, São Luiz");
+  await expect(account.getByText(/Marmita do dia \(Sem Cebola/)).toBeVisible();
+  await accessible(customer);
+  await account.getByRole("button", { name: "Fechar" }).click();
+
+  await page.getByRole("link", { name: "Ver pedidos" }).click();
+  await expect(page.getByText("1x Marmita do dia (Média, Ovo frito)")).toBeVisible();
+  await accessible(page);
+  await expect(page.getByText("Rua das Acácias, nº 20. Ref.: Perto da escola, São Luiz")).toBeVisible();
+  await expect(page.getByText("Sem Cebola. sem pressa")).toBeVisible();
+  await page.getByRole("button", { name: "Aceitar" }).last().click();
+  await expect(page.getByRole("heading", { name: /: Aceito$/ })).toBeVisible();
+
+  // Cadastro de clientes da loja.
+  await page.getByRole("link", { name: "Ver clientes" }).click();
+  await expect(page.getByRole("heading", { name: "Cliente Bairro" })).toBeVisible();
+  await expect(page.getByText("Rua das Acácias, nº 20. Ref.: Perto da escola, São Luiz")).toBeVisible();
+  await accessible(page);
+  await page.getByRole("link", { name: "Voltar para a loja" }).click();
+  await page.getByRole("link", { name: "Ver pedidos" }).click();
+  await page.goto(panelUrl);
+
+  await page.getByRole("button", { name: "Marcar como esgotado: Marmita do dia" }).click();
+  await expect(page.getByRole("button", { name: "Voltar a vender: Marmita do dia" })).toBeVisible();
+  await customer.reload();
+  await expect(customer.getByRole("button", { name: "Escolher Marmita do dia" })).toBeDisabled();
+
+  // Formulário vindo de outro site é recusado.
+  const forged = await page.request.post(panelUrl, { form: { intent: "publicar" }, headers: { Origin: "https://outro.example" } });
+  expect(forged.status()).toBeGreaterThanOrEqual(400);
+
+  await page.goto("/painel");
+  await page.getByRole("button", { name: "Sair" }).click();
+  await expect(page).toHaveURL(/\/entrar$/);
+});
