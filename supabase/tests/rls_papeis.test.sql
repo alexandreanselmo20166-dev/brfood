@@ -7,6 +7,8 @@ insert into auth.users (id, email) values
  ('00000000-0000-0000-0000-0000000000c1','c1@t.test'), ('00000000-0000-0000-0000-0000000000c2','c2@t.test'),
  ('00000000-0000-0000-0000-00000000001a','la@t.test'), ('00000000-0000-0000-0000-00000000001b','lb@t.test'),
  ('00000000-0000-0000-0000-000000000057','st@t.test'), ('00000000-0000-0000-0000-0000000000ad','ad@t.test');
+update auth.users set email_confirmed_at = now() where email like '%@%';
+insert into public.lojistas select distinct lower(email) from auth.users where email is not null on conflict do nothing;
 insert into private.platform_admins values ('00000000-0000-0000-0000-0000000000ad');
 insert into public.stores (id, slug, name, status, created_by, location, delivery_radius_m) values
  ('a0000000-0000-0000-0000-000000000000','t-loja-a','Loja A','approved','00000000-0000-0000-0000-00000000001a','POINT(10 10)',5000),

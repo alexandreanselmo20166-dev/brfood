@@ -4,6 +4,8 @@ select * from no_plan();
 
 insert into auth.users (id, email) values
  ('00000000-0000-0000-0000-0000000000e1','e1@t.test'), ('00000000-0000-0000-0000-0000000000e2','e2@t.test');
+update auth.users set email_confirmed_at = now() where email like '%@%';
+insert into public.lojistas select distinct lower(email) from auth.users where email is not null on conflict do nothing;
 
 create function pg_temp.como(u text) returns void language sql as
 $$ select set_config('request.jwt.claims', json_build_object('sub',u,'role','authenticated')::text, true); $$;

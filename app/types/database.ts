@@ -524,6 +524,9 @@ isOneToOne: false
             "is_platform_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"can_create_store":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "place_order":
 { Args: { "p_address": string,"p_delivery": boolean,"p_distance_m": number,"p_expected_total": number,"p_items": Json,"p_key": string,"p_name": string,"p_neighborhood"?: string,"p_notes": string,"p_payment": Database["public"]['Enums']["payment_method"],"p_phone": string,"p_slug": string }; Returns: Json
                            },

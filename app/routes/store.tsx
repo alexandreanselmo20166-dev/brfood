@@ -8,8 +8,9 @@ import { ProductDialog } from "../components/ProductDialog";
 import { StoreArt } from "../components/StoreArt";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { addItem, cartLines, itemKey, parseCart, startingPrice, type CartItem } from "../lib/cart";
-import { readToken, rpc, sessionCookie, signIn, type Account, type AccountResult } from "../lib/account.server";
+import { cookie, readCookie, readToken, rpc, sessionCookie, signIn, type Account, type AccountResult } from "../lib/account.server";
 import { cloudflareContext } from "../lib/context";
+import { digits } from "../lib/order";
 import { DEMO_STORE } from "../lib/demo-menu";
 import { formatBRL } from "../lib/demo-stores";
 import { fetchStore, type Product, type StoreView } from "../lib/store";
@@ -28,7 +29,7 @@ export function meta({ loaderData }: Route.MetaArgs): Route.MetaDescriptors {
 }
 
 export async function loader({ params, context, request }: Route.LoaderArgs) {
-  if (params.slug === DEMO_STORE.slug) return { store: DEMO_STORE, demo: true, account: null };
+  if (params.slug === DEMO_STORE.slug) return { store: DEMO_STORE, demo: true, account: null, google: null };
   const { env } = context.get(cloudflareContext);
   const token = readToken(request, params.slug);
   const [store, account] = await Promise.all([
@@ -39,8 +40,10 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
       : null,
   ]);
   if (!store) throw data(null, { status: 404 });
+  const asked = new URL(request.url).searchParams.get("google");
+  const google: "erro" | "telefone" | null = account ? null : asked === "erro" ? "erro" : asked === "telefone" && readCookie(request, `google_${params.slug}`) ? "telefone" : null;
   // Com dados pessoais na página, nada de cache compartilhado.
-  return data({ store, demo: false, account }, { headers: token ? { "Cache-Control": "private, no-store" } : {} });
+  return data({ store, demo: false, account, google }, { headers: token ? { "Cache-Control": "private, no-store" } : {} });
 }
 
 export function headers({ loaderHeaders }: Route.HeadersArgs) {
@@ -60,6 +63,19 @@ export async function action({ params, context, request }: Route.ActionArgs) {
     case "cadastrar": {
       const { token: created, ...result } = await signIn(url, key, slug, form);
       return data(result as AccountResult, { headers: created ? { "Set-Cookie": sessionCookie(slug, created) } : {} });
+    }
+    case "google-telefone": {
+      const jwt = readCookie(request, `google_${slug}`);
+      const again = { account: true, ok: false, error: "Entre com o Google novamente." } as AccountResult;
+      if (!jwt) return data(again);
+      const result = await rpc<{ ok: boolean; error?: string; token?: string }>(url, key, "customer_google",
+        { p_slug: slug, p_phone: digits(String(form.get("telefone") ?? "")) }, jwt).catch(() => again);
+      const headers = new Headers();
+      if ("token" in result && result.token) {
+        headers.append("Set-Cookie", sessionCookie(slug, result.token));
+        headers.append("Set-Cookie", cookie(`google_${slug}`, "", 0));
+      }
+      return data({ account: true, ok: result.ok, error: result.error } as AccountResult, { headers });
     }
     case "sair":
       if (token) await rpc(url, key, "customer_logout", { p_token: token }).catch(() => null);
@@ -90,8 +106,8 @@ function useCart(store: StoreView) {
 }
 
 export default function Store({ loaderData }: Route.ComponentProps) {
-  const { store, demo, account } = loaderData;
-  const [accountOpen, setAccountOpen] = useState(false);
+  const { store, demo, account, google } = loaderData;
+  const [accountOpen, setAccountOpen] = useState(!!google);
   const { ready, items, update } = useCart(store);
   const [open, setOpen] = useState<Product | null>(null);
   const [ordered, setOrdered] = useState(false);
@@ -231,7 +247,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
           <strong>{formatBRL(subtotal)}</strong>
         </a>
       )}
-      {accountOpen && <AccountDialog account={account} storeName={store.name} onClose={() => setAccountOpen(false)} />}
+      {accountOpen && <AccountDialog account={account} google={google} slug={store.slug} storeName={store.name} onClose={() => setAccountOpen(false)} />}
       {open && <ProductDialog key={open.id} product={open} category={categoryOf(open.id)} onClose={() => setOpen(null)} onAdd={(ids, removed, note) => update(addItem(items, open.id, ids, removed, note))} />}
     </div>
   );

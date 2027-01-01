@@ -140,3 +140,4 @@ img.mural, img.hero-mural { object-fit: cover; }
 .hero-panel .bar { gap: var(--s2); }
 .hero-panel .account-button { padding-inline: var(--s3); }
 .account-button span { max-width: 5.5rem; }
+.account .google { display: flex; align-items: center; justify-content: center; min-height: 3.5rem; border: 2px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font-weight: 600; text-decoration: none; }

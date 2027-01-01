@@ -198,6 +198,11 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   const phone = `11 8${String(Date.now()).slice(-8)}`;
   const account = customer.getByRole("dialog");
   await customer.getByRole("button", { name: "Entrar ou cadastrar" }).click();
+  // O botão do Google leva ao Supabase, com o retorno para esta loja.
+  const href = await account.getByRole("link", { name: "Continuar com Google" }).getAttribute("href");
+  const start = await customer.request.get(href ?? "", { maxRedirects: 0 });
+  expect(start.status()).toBe(302);
+  expect(start.headers().location).toContain("/auth/v1/authorize?provider=google");
   await account.getByLabel("Seu nome").fill("Cliente Bairro");
   await account.getByLabel("Telefone com DDD").fill(phone);
   await account.getByLabel(/^Senha/).fill("segredo-123");

@@ -4,6 +4,8 @@ select * from no_plan();
 
 insert into auth.users (id, email) values
  ('00000000-0000-0000-0000-0000000000e1','e1@t.test'), ('00000000-0000-0000-0000-0000000000e2','e2@t.test');
+update auth.users set email_confirmed_at = now() where email like '%@%';
+insert into public.lojistas select distinct lower(email) from auth.users where email is not null on conflict do nothing;
 insert into public.stores (id, slug, name, status, created_by, min_order_cents) values
  ('e0000000-0000-0000-0000-000000000000','t-pedidos','Pedidos','approved','00000000-0000-0000-0000-0000000000e1',1000);
 insert into public.delivery_fee_tiers values ('e0000000-0000-0000-0000-000000000000',2000,500);

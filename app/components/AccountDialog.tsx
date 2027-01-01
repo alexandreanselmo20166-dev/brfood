@@ -9,12 +9,13 @@ const STATUS: Record<string, string> = {
 };
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" });
 
-type Props = { account: Account | null; storeName: string; onClose: () => void };
+type Props = { account: Account | null; google: "erro" | "telefone" | null; slug: string; storeName: string; onClose: () => void };
 
-export function AccountDialog({ account, storeName, onClose }: Props) {
+export function AccountDialog({ account, google, slug, storeName, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const fetcher = useFetcher<AccountResult>();
   const [signup, setSignup] = useState(true);
+  const needsPhone = !account && google === "telefone";
   useEffect(() => ref.current?.showModal(), []);
   // Entrou, cadastrou ou saiu: a folha fecha e a página já mostra o novo estado.
   useEffect(() => {
@@ -24,7 +25,7 @@ export function AccountDialog({ account, storeName, onClose }: Props) {
   return (
     <dialog ref={ref} className="sheet" onClose={onClose} aria-labelledby="conta">
       <div className="sheet-body account">
-        <h2 id="conta">{account ? `Olá, ${account.name}` : signup ? "Criar cadastro" : "Entrar"}</h2>
+        <h2 id="conta">{account ? `Olá, ${account.name}` : needsPhone ? "Falta seu telefone" : signup ? "Criar cadastro" : "Entrar"}</h2>
         {account ? (
           <fetcher.Form method="post" className="form">
             <p>Seus dados já vêm preenchidos nos pedidos de {storeName}.</p>
@@ -42,8 +43,17 @@ export function AccountDialog({ account, storeName, onClose }: Props) {
             </ul>
             <button className="ghost" name="intent" value="sair">Sair da conta</button>
           </fetcher.Form>
+        ) : needsPhone ? (
+          <fetcher.Form method="post" className="form">
+            <p>É por ele que {storeName} fala com você sobre o pedido. Só pedimos uma vez.</p>
+            <label>Telefone com DDD<input name="telefone" type="tel" required autoComplete="tel" inputMode="tel" /></label>
+            {fetcher.data && !fetcher.data.ok && <p className="error" role="alert">{fetcher.data.error}</p>}
+            <button className="solid" name="intent" value="google-telefone" disabled={fetcher.state !== "idle"}>Concluir cadastro</button>
+          </fetcher.Form>
         ) : (
           <fetcher.Form method="post" className="form">
+            {google === "erro" && <p className="error" role="alert">Não deu para entrar com o Google. Tente de novo ou use telefone e senha.</p>}
+            <a className="google" href={`/loja/${slug}/google`}>Continuar com Google</a>
             <p>Cadastro só para {storeName}. Nos próximos pedidos seus dados já vêm preenchidos.</p>
             {signup && <label>Seu nome<input name="nome" required minLength={2} maxLength={80} autoComplete="name" /></label>}
             <label>Telefone com DDD<input name="telefone" type="tel" required autoComplete="tel" inputMode="tel" /></label>

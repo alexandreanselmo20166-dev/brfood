@@ -7,20 +7,26 @@ export type AccountResult = { account: true; ok: boolean; error?: string; token?
 
 export const cookieName = (slug: string) => `cliente_${slug}`;
 
+export function readCookie(request: Request, name: string): string {
+  const found = (request.headers.get("Cookie") ?? "").split("; ").find((c) => c.startsWith(`${name}=`));
+  return found?.slice(name.length + 1) ?? "";
+}
+
 export function readToken(request: Request, slug: string): string | null {
-  const found = (request.headers.get("Cookie") ?? "").split("; ").find((c) => c.startsWith(`${cookieName(slug)}=`));
-  const token = found?.slice(cookieName(slug).length + 1) ?? "";
+  const token = readCookie(request, cookieName(slug));
   return /^[0-9a-f]{64}$/.test(token) ? token : null;
 }
 
-/** Path=/loja cobre também as chamadas internas (/loja/x.data). Token vazio apaga o cookie. */
-export const sessionCookie = (slug: string, token: string) =>
-  `${cookieName(slug)}=${token}; Path=/loja; HttpOnly; Secure; SameSite=Lax; Max-Age=${token ? 7776000 : 0}`;
+/** Path=/loja cobre também as chamadas internas (/loja/x.data). Valor vazio apaga o cookie. */
+export const cookie = (name: string, value: string, seconds: number) =>
+  `${name}=${value}; Path=/loja; HttpOnly; Secure; SameSite=Lax; Max-Age=${value ? seconds : 0}`;
 
-export async function rpc<T>(url: string, key: string, name: string, args: object, fetcher: typeof fetch = fetch): Promise<T> {
-  const response = await fetcher(`${url}/rest/v1/rpc/${name}`, {
+export const sessionCookie = (slug: string, token: string) => cookie(cookieName(slug), token, 7776000);
+
+export async function rpc<T>(url: string, key: string, name: string, args: object, jwt?: string): Promise<T> {
+  const response = await fetch(`${url}/rest/v1/rpc/${name}`, {
     method: "POST",
-    headers: { apikey: key, "Content-Type": "application/json" },
+    headers: { apikey: key, "Content-Type": "application/json", ...(jwt && { Authorization: `Bearer ${jwt}` }) },
     signal: AbortSignal.timeout(8000),
     body: JSON.stringify(args),
   });

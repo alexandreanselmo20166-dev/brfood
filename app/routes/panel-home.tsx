@@ -14,13 +14,13 @@ export const middleware: Route.MiddlewareFunction[] = [requireUserMiddleware];
 export async function loader({ context }: Route.LoaderArgs) {
   const db = context.get(dbContext);
   const user = context.get(userContext);
-  const { data: isAdmin } = await db.rpc("is_platform_admin");
+  const [{ data: isAdmin }, { data: canCreate }] = await Promise.all([db.rpc("is_platform_admin"), db.rpc("can_create_store")]);
   const query = isAdmin
     ? db.from("stores").select("slug,name,status,logo_path,cover_path")
     : db.from("stores").select("slug,name,status,logo_path,cover_path,store_members!inner(user_id)").eq("store_members.user_id", user.id);
   const { data: stores, error } = await query.order("name");
   if (error) throw error;
-  return { stores, base: context.get(cloudflareContext).env.SUPABASE_URL };
+  return { stores, canCreate: canCreate !== false, base: context.get(cloudflareContext).env.SUPABASE_URL };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -62,9 +62,11 @@ export default function PanelHome({ loaderData, actionData }: Route.ComponentPro
             </li>
           ))}
         </ul>
-        <button type="button" className="add-tile wide" onClick={() => setSheet(true)}>
-          <span aria-hidden="true">+</span>Nova loja
-        </button>
+        {loaderData.canCreate && (
+          <button type="button" className="add-tile wide" onClick={() => setSheet(true)}>
+            <span aria-hidden="true">+</span>Nova loja
+          </button>
+        )}
         {sheet && (
           <Sheet title="Nova loja" error={actionData?.error} onClose={() => setSheet(null)}>
             <Form method="post" className="form">
