@@ -68,6 +68,7 @@ export function Checkout({ account, store, lines, subtotal, onSent }: Props) {
       <input type="hidden" name="itens" value={JSON.stringify(lines.map((l) => ({ productId: l.productId, optionIds: l.optionIds, quantity: l.quantity, removed: l.removed, note: l.note })))} />
       <input type="hidden" name="chave" value={key} />
       <input type="hidden" name="total" value={total} />
+      <h4>Entrega</h4>
       <label>Como receber
         <select name="recebimento" value={delivery ? "entrega" : "retirada"} onChange={(e) => setDelivery(e.target.value === "entrega")}>
           {delivers && <option value="entrega">Entrega</option>}
@@ -85,9 +86,11 @@ export function Checkout({ account, store, lines, subtotal, onSent }: Props) {
           <AddressFields key={account?.address ?? ""} value={account?.address} />
         </>
       )}
+      <h4>Seus dados</h4>
       <label>Seu nome<input name="nome" defaultValue={account?.name} required minLength={2} maxLength={80} autoComplete="name" /></label>
       <label>Telefone com DDD<input name="telefone" defaultValue={account?.phone} type="tel" required autoComplete="tel" inputMode="tel" /></label>
-      <label>Pagamento
+      <h4>Pagamento</h4>
+      <label>Forma de pagamento
         <select name="pagamento" defaultValue="cash">
           {Object.entries(PAYMENTS).filter(([id]) => id !== "pix" || store.pixKey).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>

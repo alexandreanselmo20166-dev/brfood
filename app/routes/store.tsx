@@ -6,12 +6,12 @@ import { CategoryNav } from "../components/CategoryNav";
 import { Checkout } from "../components/Checkout";
 import { ProductArt } from "../components/ProductArt";
 import { ProductDialog } from "../components/ProductDialog";
-import { StoreArt } from "../components/StoreArt";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { addItem, cartLines, itemKey, parseCart, startingPrice, type CartItem } from "../lib/cart";
 import { cookie, readCookie, readToken, rpc, sessionCookie, signIn, type Account, type AccountResult } from "../lib/account.server";
 import { cloudflareContext } from "../lib/context";
 import { digits } from "../lib/order";
+import { contrast } from "../lib/color";
 import { DEMO_STORE } from "../lib/demo-menu";
 import { formatBRL } from "../lib/demo-stores";
 import { fetchStore, type Product, type StoreView } from "../lib/store";
@@ -162,15 +162,13 @@ export default function Store({ loaderData }: Route.ComponentProps) {
 
   return (
     <div className="store-page" data-text={store.textColor ? "" : undefined} style={{
-      ...(color && { "--store": color, "--on-store": textOn(color) }),
+      // Preço na cor da loja só quando ela é legível sobre branco.
+      ...(color && { "--store": color, "--on-store": textOn(color), "--price": contrast(color, "#ffffff") >= 4.5 ? color : "#16120f" }),
       ...(store.heroText && { "--hero-text": store.heroText }),
       ...(store.textColor && { "--text-custom": store.textColor }),
       "--title-scale": (store.titleScale ?? 100) / 100, "--text-scale": (store.textScale ?? 100) / 100,
     } as React.CSSProperties}>
       <header className="store-hero">
-        {store.cover
-          ? <img className="mural" src={store.cover} alt="" fetchPriority="high" />
-          : <StoreArt seed={store.slug} cols={8} rows={8} className="mural" />}
         <div className="hero-panel">
           <div className="bar">
             <p className={store.paused ? "status closed" : "status"}>{store.paused ? "Fechada no momento" : "Recebendo pedidos"}</p>
@@ -197,6 +195,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
             {store.minOrderCents > 0 && <div><dt>Pedido mínimo</dt><dd>{formatBRL(store.minOrderCents)}</dd></div>}
           </dl>
         </div>
+        {store.cover && <img className="mural" src={store.cover} alt="" fetchPriority="high" />}
       </header>
 
       {store.categories.length > 1 && <CategoryNav categories={store.categories} />}
