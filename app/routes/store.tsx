@@ -198,7 +198,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
         {store.cover && <img className="mural" src={store.cover} alt="" fetchPriority="high" />}
       </header>
 
-      {store.categories.length > 1 && <CategoryNav categories={store.categories} />}
+      {store.categories.length > 0 && <CategoryNav categories={store.categories} />}
 
       <main className="wrap store-main">
         <div>

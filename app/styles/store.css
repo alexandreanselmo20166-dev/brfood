@@ -22,6 +22,8 @@
   --font-display: "Anton", "Bricolage-fallback", sans-serif;
   --font-text: "Figtree", "Instrument-fallback", sans-serif;
   --store-soft: color-mix(in oklab, var(--store), #fff 72%);
+  /* A loja abre clara, como um cardápio impresso. O escuro só vale se o cliente escolher no botão. */
+  color-scheme: light;
   min-height: 100svh;
   padding-bottom: 6rem;
   background: var(--bg);
@@ -29,6 +31,7 @@
   font-family: var(--font-text);
   font-size: calc(1rem * var(--text-scale, 1));
 }
+[data-theme="dark"] .store-page { color-scheme: dark; }
 /* cor de texto do lojista vale no tema claro; no escuro o texto segue claro */
 .store-page[data-text] { --text: light-dark(var(--text-custom), #f6f1ec); }
 .store-page h1, .store-page h2 { font-family: var(--font-display); font-weight: 400; text-transform: uppercase; letter-spacing: 0.01em; }
@@ -55,7 +58,7 @@
 .facts div { display: flex; align-items: baseline; gap: 0.35em; }
 .facts div::before { content: ""; align-self: center; width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--tag); }
 .facts dd { margin: 0; font-weight: 800; }
-.mural { display: block; width: 100%; height: clamp(10rem, 32svh, 18rem); object-fit: cover; }
+.mural { display: block; width: 100%; height: clamp(8rem, 20svh, 14rem); object-fit: cover; }
 
 /* faixa de categorias */
 .cats { position: sticky; top: 0; z-index: 2; background: #16120f; }
