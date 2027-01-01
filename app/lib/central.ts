@@ -31,5 +31,5 @@ export const brDate = (iso: string) => iso.slice(0, 10).split("-").reverse().joi
 
 export type StoreRequest = {
   id: string; store_name: string; contact_name: string; email: string; whatsapp: string; city: string;
-  status: "pendente" | "aprovado" | "recusado"; created_at: string;
+  status: "pendente" | "aprovado" | "recusado"; created_at: string; user_id: string | null;
 };

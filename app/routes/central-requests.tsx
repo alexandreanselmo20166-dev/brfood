@@ -18,7 +18,7 @@ export async function action({ request, context }: Route.ActionArgs) {
 
 const STATUS = { pendente: ["warn", "Aguardando"], aprovado: ["good", "Aprovado"], recusado: ["off", "Recusado"] } as const;
 const message = (r: StoreRequest, origin: string) =>
-  `Olá, ${r.contact_name}! O cadastro da loja ${r.store_name} foi aprovado. Entre em ${origin}/entrar com o botão "Entrar com Google", usando o e-mail ${r.email}.`;
+  `Olá, ${r.contact_name}! O cadastro da loja ${r.store_name} foi aprovado. Entre em ${origin}/entrar com o e-mail ${r.email} e a senha que você criou (ou com o botão "Entrar com Google").`;
 
 export default function CentralRequests({ loaderData, actionData }: Route.ComponentProps) {
   const busy = useNavigation().state !== "idle";

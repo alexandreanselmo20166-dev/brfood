@@ -18,17 +18,21 @@ export async function action({ request, context }: Route.ActionArgs) {
   // Campo escondido que só robô preenche: finge que deu certo.
   if (field("site")) return data({ ok: true as const, error: null });
   if (!form.get("aceite")) return fail("Marque que concorda com o uso dos dados.");
+  const password = String(form.get("senha") ?? "");
+  if (password.length < 8 || password.length > 72) return fail("A senha precisa ter de 8 a 72 caracteres.");
+  if (password !== String(form.get("repetir") ?? "")) return fail("As duas senhas não são iguais.");
   const { env } = context.get(cloudflareContext);
-  const response = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/request_store`, {
+  // A função do Supabase cria a conta bloqueada e registra o pedido.
+  const response = await fetch(`${env.SUPABASE_URL}/functions/v1/cadastro-loja`, {
     method: "POST",
     headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, "Content-Type": "application/json" },
-    signal: AbortSignal.timeout(8000),
-    body: JSON.stringify({ p_store: field("loja"), p_name: field("nome"), p_email: field("email"), p_whatsapp: digits(field("whatsapp")), p_city: field("cidade") }),
+    signal: AbortSignal.timeout(10_000),
+    body: JSON.stringify({ loja: field("loja"), nome: field("nome"), email: field("email"), whatsapp: digits(field("whatsapp")), cidade: field("cidade"), senha: password }),
   });
   if (response.ok) return data({ ok: true as const, error: null });
-  const reason = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
-  if (reason?.code === "P0001" && reason.message) return fail(reason.message);
-  console.error("cadastro:", response.status, reason?.code);
+  const reason = (await response.json().catch(() => null)) as { error?: string } | null;
+  if (response.status === 400 && reason?.error) return fail(reason.error);
+  console.error("cadastro:", response.status);
   return fail("Não foi possível enviar agora. Tente de novo.");
 }
 
@@ -59,7 +63,9 @@ export default function Signup({ actionData }: Route.ComponentProps) {
           <Form method="post" className="signup">
             <label>Nome da loja<input name="loja" required minLength={2} maxLength={80} autoComplete="organization" /></label>
             <label>Seu nome<input name="nome" required minLength={2} maxLength={80} autoComplete="name" /></label>
-            <label>E-mail da sua conta Google<input name="email" type="email" required maxLength={200} autoComplete="email" /><small>É com ele que você vai entrar depois.</small></label>
+            <label>E-mail<input name="email" type="email" required maxLength={200} autoComplete="email" /><small>É com ele que você vai entrar. Se for uma conta Google, também poderá entrar com o Google.</small></label>
+            <label>Crie uma senha<input name="senha" type="password" required minLength={8} maxLength={72} autoComplete="new-password" /><small>Pelo menos 8 caracteres.</small></label>
+            <label>Repita a senha<input name="repetir" type="password" required minLength={8} maxLength={72} autoComplete="new-password" /></label>
             <label>WhatsApp com DDD<input name="whatsapp" type="tel" inputMode="tel" required maxLength={20} autoComplete="tel" /></label>
             <label>Cidade<input name="cidade" required minLength={2} maxLength={80} autoComplete="address-level2" /></label>
             <label className="trap" aria-hidden="true">Site<input name="site" tabIndex={-1} autoComplete="off" /></label>

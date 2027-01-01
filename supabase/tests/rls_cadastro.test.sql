@@ -25,5 +25,19 @@ select lives_ok($$ select public.admin_decide_request((public.admin_requests()->
 select throws_ok($$ select public.admin_decide_request((public.admin_requests()->0->>'id')::uuid, false) $$, 'P0001', null, 'não responde duas vezes');
 select pg_temp.como('00000000-0000-0000-0000-00000000c002');
 select is(public.panel_access(), true, 'depois da aprovação entra');
+reset role;
+insert into auth.users (id, email) values
+ ('00000000-0000-0000-0000-00000000c003','aprova@cad.test'),
+ ('00000000-0000-0000-0000-00000000c004','recusa@cad.test');
+insert into public.store_requests (store_name, contact_name, email, whatsapp, city, user_id) values
+ ('Aprova','Ana','aprova@cad.test','41999990001','Curitiba','00000000-0000-0000-0000-00000000c003'),
+ ('Recusa','Rui','recusa@cad.test','41999990002','Curitiba','00000000-0000-0000-0000-00000000c004');
+set local role authenticated;
+select pg_temp.como('00000000-0000-0000-0000-00000000c001');
+select public.admin_decide_request((r->>'id')::uuid, r->>'email' = 'aprova@cad.test')
+  from jsonb_array_elements(public.admin_requests()) r where r->>'status' = 'pendente';
+reset role;
+select isnt((select email_confirmed_at from auth.users where id = '00000000-0000-0000-0000-00000000c003'), null, 'aprovar libera a conta');
+select is((select count(*)::int from auth.users where id = '00000000-0000-0000-0000-00000000c004'), 0, 'recusar apaga a conta nunca liberada');
 select * from finish();
 rollback;
