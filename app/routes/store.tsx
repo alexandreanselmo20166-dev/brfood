@@ -140,13 +140,19 @@ export default function Store({ loaderData }: Route.ComponentProps) {
         <div className="hero-panel">
           <div className="bar">
             <p className={store.paused ? "status closed" : "status"}>{store.paused ? "Fechada no momento" : "Recebendo pedidos"}</p>
-            <ThemeToggle />
+            <div className="bar-actions">
+              {!demo && (
+                <button type="button" className="account-button" onClick={() => setAccountOpen(true)}
+                  aria-label={account ? `Minha conta (${account.name.split(" ")[0]})` : "Entrar ou cadastrar"}>
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" />
+                  </svg>
+                  <span>{account ? account.name.split(" ")[0] : "Entrar"}</span>
+                </button>
+              )}
+              <ThemeToggle compact />
+            </div>
           </div>
-          {!demo && (
-            <button type="button" className="account-button" onClick={() => setAccountOpen(true)}>
-              {account ? `Minha conta (${account.name.split(" ")[0]})` : "Entrar ou cadastrar"}
-            </button>
-          )}
           {store.logo && <img className="logo" src={store.logo} alt={`Logo de ${store.name}`} />}
           {/* O tamanho do nome se ajusta ao comprimento para caber sem quebrar no meio. */}
           <h1 style={{ "--chars": Math.max(...store.name.split(" ").map((w) => w.length), 5) } as React.CSSProperties}>{store.name}</h1>

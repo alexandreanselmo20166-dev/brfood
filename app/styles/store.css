@@ -123,7 +123,10 @@ img.mural, img.hero-mural { object-fit: cover; }
 .logo + h1 { margin-top: var(--s4); }
 .item-note { display: grid; gap: var(--s2); margin-block: var(--s5) var(--s3); font: 800 var(--step-1) var(--font-display); }
 .item-note input { min-height: var(--touch); padding: var(--s2) var(--s4); border: 2px solid var(--line); border-radius: var(--s5) var(--s1); background: transparent; color: inherit; font: 400 1rem var(--font-text); }
-.account-button { min-height: var(--touch); margin-block: var(--s3); padding: var(--s2) var(--s5); border: 1px solid currentColor; border-radius: 999px; background: transparent; color: inherit; font: 600 1rem var(--font-text); cursor: pointer; }
+.bar-actions { display: flex; flex: none; gap: var(--s2); }
+.account-button { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--touch); padding-inline: var(--s4); border: 1px solid currentColor; border-radius: 999px; background: transparent; color: inherit; font: 600 0.9375rem var(--font-text); cursor: pointer; }
+.account-button span { max-width: 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hero-panel .theme.compact { display: grid; place-items: center; width: var(--touch); padding: 0; }
 .sheet .account { padding-bottom: var(--s5); }
 .account .form { display: grid; gap: var(--s3); }
 .account .form label { display: grid; gap: var(--s2); font-weight: 600; }
@@ -132,3 +135,8 @@ img.mural, img.hero-mural { object-fit: cover; }
 .account .close { width: 100%; margin-top: var(--s3); }
 .past { list-style: none; margin: 0; padding: 0; }
 .past li { display: grid; gap: var(--s1, 0.25rem); padding-block: var(--s3); border-bottom: 1px solid var(--line); }
+/* Na barra do topo, o aviso cabe em uma linha mesmo em telas estreitas. */
+.hero-panel .status { font-size: 0.875rem; white-space: nowrap; }
+.hero-panel .bar { gap: var(--s2); }
+.hero-panel .account-button { padding-inline: var(--s3); }
+.account-button span { max-width: 5.5rem; }
