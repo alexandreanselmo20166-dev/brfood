@@ -171,7 +171,6 @@ button.pill:active { transform: scale(0.96); }
 /* cupom: só existe na impressão */
 .receipt { display: none; }
 .paper { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); grid-column: 1 / -1; font-weight: 600; }
-.paper button[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
 @media print {
   @page { margin: 0; }
   body:has(> .receipt) { background: #fff; }
@@ -185,3 +184,9 @@ button.pill:active { transform: scale(0.96); }
   .receipt-line { display: flex; justify-content: space-between; gap: 2mm; }
   .receipt-total { font-size: 1.25em; font-weight: 700; }
 }
+.printer fieldset { display: grid; gap: var(--s2); margin: 0; padding: 0; border: 0; }
+.printer legend { margin-bottom: var(--s2); font: 400 1.5rem var(--font-display); text-transform: uppercase; }
+.printer .choice { align-items: center; padding: var(--s3); border: 2px solid var(--line); border-radius: 6px; cursor: pointer; }
+.printer .choice:has(:checked) { border-color: var(--text); }
+.printer .choice span { display: grid; flex: 1; }
+.printer .choice small { color: var(--muted); font-size: 0.875rem; }

@@ -1,18 +1,13 @@
 import { createPortal } from "react-dom";
 import { formatBRL } from "../lib/demo-stores";
-
-export type ReceiptOrder = {
-  number: number; date: string; payment: string; subtotalCents: number; feeCents: number; totalCents: number;
-  name: string; phone: string; address: string | null; notes: string | null;
-  items: { id: string; quantity: number; name: string; options: string[]; notes: string | null }[];
-};
+import type { ReceiptOrder } from "../lib/printer";
 
 /** Cupom para bobina térmica. Fica invisível na tela: só aparece na impressão. */
 export function Receipt({ store, order, paper }: { store: string; order: ReceiptOrder; paper: "58" | "80" }) {
   return createPortal(
     <div className="receipt" data-paper={paper}>
       <p className="receipt-title">{store}</p>
-      <p className="receipt-title">Pedido nº {order.number}</p>
+      <p className="receipt-title">{order.number ? `Pedido nº ${order.number}` : "TESTE"}</p>
       <p>{order.date}</p>
       <hr />
       {order.items.map((item) => (

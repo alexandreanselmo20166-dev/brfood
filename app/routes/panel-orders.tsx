@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { Form, Link, useRevalidator } from "react-router";
 import { PageHero } from "../components/PageHero";
-import { Receipt, type ReceiptOrder } from "../components/Receipt";
+import { Receipt } from "../components/Receipt";
 import { formatBRL } from "../lib/demo-stores";
 import { FormError } from "../lib/forms";
 import { isPayment, PAYMENTS } from "../lib/order";
 import { check, dbContext, formAction, loadStore, requireUserMiddleware, userContext } from "../lib/panel.server";
+import { DEFAULT_PRINTER, escpos, loadPrinter, type ReceiptOrder } from "../lib/printer";
+import { send } from "../lib/printer-device";
 import type { Database } from "../types/database";
 import type { Route } from "./+types/panel-orders";
 
@@ -59,16 +61,14 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
   }, [revalidate]);
   const time = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: timezone });
 
-  // Largura da bobina: é de cada aparelho, por isso fica guardada nele.
-  const [paper, setPaper] = useState<"58" | "80">("80");
-  useEffect(() => { if (localStorage.getItem("bobina") === "58") setPaper("58"); }, []);
-  const choosePaper = (size: "58" | "80") => { setPaper(size); localStorage.setItem("bobina", size); };
+  // Configuração feita na tela "Impressora", guardada neste aparelho.
+  const [printer, setPrinter] = useState(DEFAULT_PRINTER);
+  useEffect(() => setPrinter(loadPrinter()), []);
+  const [printError, setPrintError] = useState<string | null>(null);
 
   const [job, setJob] = useState<{ id: string; at: number } | null>(null);
   const accepted = actionData && "print" in actionData ? actionData : null;
-  if (accepted?.print && accepted.at && accepted.at > (job?.at ?? 0)) setJob({ id: accepted.print, at: accepted.at });
-  useEffect(() => { if (job) window.print(); }, [job]);
-
+  if (printer.auto && accepted?.print && accepted.at && accepted.at > (job?.at ?? 0)) setJob({ id: accepted.print, at: accepted.at });
   const receiptOf = (order: (typeof orders)[number]): ReceiptOrder => {
     const delivery = order.delivery_address as { texto?: string; bairro?: string } | null;
     return {
@@ -81,6 +81,16 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
     };
   };
   const printing = job && orders.find((o) => o.id === job.id);
+  useEffect(() => {
+    if (!job) return;
+    const settings = loadPrinter();
+    const order = orders.find((o) => o.id === job.id);
+    if (settings.mode === "sistema") window.print();
+    else if (order) send(settings.mode, escpos(name, receiptOf(order), settings.paper), settings.copies)
+      .then(() => setPrintError(null))
+      .catch((error: unknown) => setPrintError(error instanceof Error ? error.message : "A impressora não respondeu."));
+    // Só um novo pedido de impressão (job) dispara; a atualização automática da lista, não.
+  }, [job]);
 
   return (
     <>
@@ -91,10 +101,8 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
       <div className="wrap tickets">
       {actionData?.error && <p className="error toast" role="alert">{actionData.error}</p>}
       {orders.length === 0 && <p>Nenhum pedido ainda. Divulgue o link da loja para os clientes.</p>}
-      <div className="paper" role="group" aria-label="Papel da impressora">
-        <span>Papel da impressora</span>
-        {(["80", "58"] as const).map((size) => <button key={size} type="button" className="ghost" aria-pressed={paper === size} onClick={() => choosePaper(size)}>{size} mm</button>)}
-      </div>
+      {printError && <p className="error toast" role="alert">{printError}</p>}
+      <p className="paper"><Link className="pill" to={`/painel/${slug}/impressora`}>Configurar impressora</Link></p>
       {orders.map((order) => {
         const delivery = order.delivery_address as { texto?: string; bairro?: string } | null;
         const address = delivery && [delivery.texto, delivery.bairro].filter(Boolean).join(", ");
@@ -131,7 +139,7 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
         );
       })}
       </div>
-      {printing && <Receipt store={name} order={receiptOf(printing)} paper={paper} />}
+      {printing && printer.mode === "sistema" && <Receipt store={name} order={receiptOf(printing)} paper={printer.paper} />}
     </>
   );
 }

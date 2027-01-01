@@ -277,6 +277,29 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await page.getByRole("button", { name: "Imprimir cupom" }).click();
   await expect.poll(prints).toBe(2);
 
+  // Impressora USB direta, com um aparelho simulado no navegador.
+  await page.getByRole("link", { name: "Configurar impressora" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Impressora" })).toBeVisible();
+  await page.evaluate(() => {
+    const w = window as unknown as { sent: number };
+    w.sent = 0;
+    const device = {
+      productName: "Térmica de teste", configuration: { interfaces: [{ interfaceNumber: 0, alternate: { endpoints: [{ direction: "out", type: "bulk", endpointNumber: 1 }] } }] },
+      open: async () => {}, selectConfiguration: async () => {}, claimInterface: async () => {},
+      transferOut: async (_: number, data: Uint8Array) => { w.sent += data.length; },
+    };
+    Object.defineProperty(navigator, "usb", { configurable: true, value: { requestDevice: async () => device, getDevices: async () => [device] } });
+  });
+  await page.getByLabel("USB direto").check();
+  await page.getByRole("button", { name: "Conectar impressora" }).click();
+  await expect(page.getByRole("status")).toHaveText("Conectada: Térmica de teste");
+  await page.getByRole("button", { name: "Imprimir teste" }).click();
+  await expect(page.getByRole("status")).toContainText("Teste enviado");
+  expect(await page.evaluate(() => (window as unknown as { sent: number }).sent)).toBeGreaterThan(200);
+  await accessible(page);
+  await page.getByLabel("Impressora do aparelho").check();
+  await page.getByRole("link", { name: "Voltar aos pedidos" }).click();
+
   // Cadastro de clientes da loja.
   await page.getByRole("link", { name: "Ver clientes" }).click();
   await expect(page.getByRole("heading", { name: "Cliente Bairro" })).toBeVisible();
