@@ -20,7 +20,7 @@ const item = (id: string, name: string, description: string, priceCents: number,
 
 /** Loja fictícia em /loja/demonstracao, para mostrar o produto a quem vai contratar. */
 export const DEMO_STORE: StoreView = {
-  slug: "demonstracao", name: "Forno Exemplo", description: "Pizzaria de demonstração", color: "#8a2b12",
+  slug: "demonstracao", name: "Sua Pizzaria", description: "Pizzaria de demonstração", color: "#8a2b12",
   paused: false, phone: null, pixKey: null, minOrderCents: 3000, prepMinutes: 40,
   neighborhoods: [{ name: "Centro", cents: 500 }, { name: "Jardim das Flores", cents: 900 }],
   categories: [

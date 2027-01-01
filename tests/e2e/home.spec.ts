@@ -16,10 +16,10 @@ test("home é renderizada no servidor, em pt-BR e com cabeçalhos de segurança"
   expect(errors).toEqual([]);
 });
 
-test("leva à loja de exemplo e ao painel", async ({ page }) => {
+test("leva à demonstração e ao painel", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("link", { name: "Entrar no painel" })).toHaveAttribute("href", "/entrar");
-  await page.getByRole("link", { name: "Ver loja de exemplo" }).first().click();
+  await page.getByRole("link", { name: "Ver demonstração" }).first().click();
   await expect(page).toHaveURL(/\/loja\/demonstracao$/);
 });
 
