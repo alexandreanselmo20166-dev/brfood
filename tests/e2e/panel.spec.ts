@@ -271,10 +271,21 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   // Cadastro de clientes da loja.
   await page.getByRole("link", { name: "Ver clientes" }).click();
   await expect(page.getByRole("heading", { name: "Cliente Bairro" })).toBeVisible();
+  await page.getByRole("heading", { name: "Cliente Bairro" }).click();
   await expect(page.getByText("Rua das Acácias, nº 20. Ref.: Perto da escola, São Luiz")).toBeVisible();
   await accessible(page);
-  await page.getByRole("link", { name: "Voltar para a loja" }).click();
-  await page.getByRole("link", { name: "Ver pedidos" }).click();
+  // Vendas e balanço do lojista.
+  await page.getByRole("link", { name: "Vendas", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Vendas", level: 1 })).toBeVisible();
+  await expect(page.getByText("Marmita do dia")).toBeVisible();
+  await accessible(page);
+  await page.getByRole("link", { name: "Balanço" }).click();
+  await page.getByLabel("O que foi").fill("Embalagens");
+  await page.getByLabel("Valor (R$)").fill("12,50");
+  await page.getByRole("button", { name: "Lançar despesa" }).click();
+  await expect(page.getByRole("button", { name: "Apagar Embalagens" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Resultado" })).toContainText("12,50");
+  await accessible(page);
   await page.goto(panelUrl);
 
   await page.getByRole("button", { name: "Marcar como esgotado: Marmita do dia" }).click();

@@ -17,6 +17,11 @@ export default [
     route("central/lojas", "routes/central-stores.tsx"),
     route("central/pessoas", "routes/central-people.tsx"),
   ]),
+  layout("routes/store-admin-layout.tsx", [
+    route("gestao/:slug", "routes/store-sales.tsx"),
+    route("gestao/:slug/balanco", "routes/store-balance.tsx"),
+    route("gestao/:slug/clientes", "routes/store-clients.tsx"),
+  ]),
   route("privacidade", "routes/privacy.tsx"),
   route("health", "routes/health.ts"),
   route("robots.txt", "routes/robots.ts"),

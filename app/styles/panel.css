@@ -179,3 +179,4 @@ button.pill:active { transform: scale(0.96); }
 .item-change { display: block; }
 .search { display: grid; gap: var(--s2); font-weight: 600; }
 .search input { min-height: var(--touch); padding: var(--s2) var(--s4); border: 2px solid var(--line); border-radius: var(--s5) var(--s1); background: var(--surface); color: inherit; font: inherit; }
+.manage { display: flex; flex-wrap: wrap; gap: var(--s2); }

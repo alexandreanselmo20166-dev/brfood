@@ -289,7 +289,10 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
             </section>
 
             <section aria-labelledby="funcionamento">
-              <p><Link className="pill" to="clientes" relative="path">Ver clientes</Link></p>
+              <p className="manage">
+                <Link className="pill strong" to={`/gestao/${store.slug}`}>Vendas e balanço</Link>
+                <Link className="pill" to={`/gestao/${store.slug}/clientes`}>Ver clientes</Link>
+              </p>
               <h2 id="funcionamento">Como sua loja funciona</h2>
               <ul className="stamps">
                 {([
