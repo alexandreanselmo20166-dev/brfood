@@ -286,6 +286,24 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   const forged = await page.request.post(panelUrl, { form: { intent: "publicar" }, headers: { Origin: "https://outro.example" } });
   expect(forged.status()).toBeGreaterThanOrEqual(400);
 
+  // Central do administrador: resumo, loja e acessos.
+  await page.goto("/central");
+  await expect(page.getByRole("heading", { name: "Resumo de hoje" })).toBeVisible();
+  await accessible(page);
+  await page.getByRole("link", { name: "Lojas", exact: true }).click();
+  await page.locator("summary").first().click();
+  await page.getByLabel("Paga até").first().fill("2030-01-31");
+  await page.getByRole("button", { name: "Salvar data" }).first().click();
+  await expect(page.getByText("31/01/2030")).toBeVisible();
+  await accessible(page);
+  await page.getByRole("link", { name: "Pessoas", exact: true }).click();
+  await page.getByLabel("Autorizar um lojista novo").fill("novo-lojista@teste.local");
+  await page.getByRole("button", { name: "Autorizar" }).click();
+  await expect(page.getByText("novo-lojista@teste.local")).toBeVisible();
+  await accessible(page);
+  // Quem não entrou não chega à Central.
+  expect((await customer.request.get("/central")).url()).toContain("/entrar");
+
   await page.goto("/painel");
   await page.getByRole("button", { name: "Sair" }).click();
   await expect(page).toHaveURL(/\/entrar$/);

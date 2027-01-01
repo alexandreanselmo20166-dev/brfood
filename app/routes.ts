@@ -12,6 +12,11 @@ export default [
     route("painel/:slug/clientes", "routes/panel-customers.tsx"),
     route("painel/:slug/produto/:id", "routes/panel-product.tsx"),
   ]),
+  layout("routes/central-layout.tsx", [
+    route("central", "routes/central-home.tsx"),
+    route("central/lojas", "routes/central-stores.tsx"),
+    route("central/pessoas", "routes/central-people.tsx"),
+  ]),
   route("privacidade", "routes/privacy.tsx"),
   route("health", "routes/health.ts"),
   route("robots.txt", "routes/robots.ts"),
