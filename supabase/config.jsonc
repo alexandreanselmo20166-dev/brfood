@@ -458,7 +458,8 @@
 
   // A função de cadastro é pública: quem chama ainda não tem conta.
   "functions": {
-    "cadastro-loja": { "verify_jwt": false }
+    "cadastro-loja": { "verify_jwt": false },
+    "avisar-pedido": { "verify_jwt": false }
   },
 
   "edge_runtime": {

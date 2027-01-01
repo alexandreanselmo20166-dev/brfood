@@ -23,6 +23,12 @@ export type Database = {
           }
         },"public": {
           Tables: {
+      "push_subscriptions": {
+  Row: { "created_at": string, "endpoint": string, "store_id": string, "user_id": string }
+  Insert: { "created_at"?: string, "endpoint": string, "store_id": string, "user_id": string }
+  Update: { "created_at"?: string, "endpoint"?: string, "store_id"?: string, "user_id"?: string }
+  Relationships: []
+},
             "addresses": {
                   Row: {
                     "city": string,"complement": string | null,"created_at": string,"id": string,"label": string,"location": unknown,"neighborhood": string,"number": string,"state": string,"street": string,"user_id": string,"zip": string

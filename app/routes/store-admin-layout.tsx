@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from "react-router";
+import { OrderAlerts } from "../components/OrderAlerts";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { loadStore, requireUserMiddleware, sessionMiddleware, dbContext, userContext } from "../lib/panel.server";
 import "../styles/central.css";
@@ -26,7 +27,7 @@ export default function StoreAdminLayout({ loaderData }: Route.ComponentProps) {
   const base = `/gestao/${loaderData.slug}`;
   return (
     <div className="central">
-      <header className="central-top"><p>{loaderData.name}</p><span className="role">Gestão</span><ThemeToggle /></header>
+      <header className="central-top"><p>{loaderData.name}</p><span className="role">Gestão</span><OrderAlerts key={loaderData.slug} slug={loaderData.slug} /><ThemeToggle /></header>
       <nav aria-label="Gestão da loja">
         <NavLink to={base} end><Icon name="vendas" />Vendas</NavLink>
         <NavLink to={`${base}/balanco`}><Icon name="balanco" />Balanço</NavLink>
