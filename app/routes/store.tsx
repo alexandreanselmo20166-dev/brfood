@@ -182,7 +182,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
                   <span>{account ? account.name.split(" ")[0] : "Entrar"}</span>
                 </button>
               )}
-              <ThemeToggle compact />
+              <ThemeToggle />
             </div>
           </div>
           {store.logo && <img className="logo" src={store.logo} alt={`Logo de ${store.name}`} />}

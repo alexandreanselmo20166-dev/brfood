@@ -26,7 +26,7 @@ export default function StoreAdminLayout({ loaderData }: Route.ComponentProps) {
   const base = `/gestao/${loaderData.slug}`;
   return (
     <div className="central">
-      <header className="central-top"><p>{loaderData.name}</p><span className="role">Gestão</span><ThemeToggle compact /></header>
+      <header className="central-top"><p>{loaderData.name}</p><span className="role">Gestão</span><ThemeToggle /></header>
       <nav aria-label="Gestão da loja">
         <NavLink to={base} end><Icon name="vendas" />Vendas</NavLink>
         <NavLink to={`${base}/balanco`}><Icon name="balanco" />Balanço</NavLink>

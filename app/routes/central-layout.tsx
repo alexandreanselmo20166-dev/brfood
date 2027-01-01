@@ -22,7 +22,7 @@ const Icon = ({ name }: { name: keyof typeof ICONS }) => (
 export default function CentralLayout() {
   return (
     <div className="central">
-      <header className="central-top"><p>Central</p><span className="role">Administrador</span><ThemeToggle compact /></header>
+      <header className="central-top"><p>Central</p><span className="role">Administrador</span><ThemeToggle /></header>
       <nav aria-label="Central">
         <NavLink to="/central" end><Icon name="resumo" />Resumo</NavLink>
         <NavLink to="/central/lojas"><Icon name="lojas" />Lojas</NavLink>
