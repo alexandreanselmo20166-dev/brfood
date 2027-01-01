@@ -50,7 +50,6 @@ main.site-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(
 .site { padding-bottom: 0; font-size: 1rem; }
 
 .sign-link { display: inline-flex; align-items: center; min-height: var(--touch); color: inherit; font-weight: 600; }
-#planos { scroll-margin-top: var(--s4); }
 .plans { display: grid; gap: var(--s4); margin: 0; padding: 0; list-style: none; }
 .plans li { display: grid; gap: var(--s1); align-content: start; padding: var(--s5) var(--s4); border: 2px solid var(--text); border-radius: 8px; }
 .plans h3 { font-size: 1rem; }
@@ -58,3 +57,8 @@ main.site-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(
 .plans .save { justify-self: start; margin-top: var(--s2); padding: var(--s1) var(--s3); background: var(--tag); color: #16120f; font-weight: 800; }
 .plans .best { border-color: var(--store); background: var(--store); color: var(--on-store); }
 @media (min-width: 56rem) { .plans { grid-template-columns: repeat(3, 1fr); } }
+.sign.short { padding-bottom: var(--s6); }
+.sign.short .sign-copy { padding-top: var(--s5); }
+.plans h2 { font-family: var(--font-text); font-weight: 800; font-size: 1rem; margin: 0; text-transform: none; }
+.plans .cta { margin-top: var(--s4); }
+.plans li:not(.best) .cta { background: #16120f; border-color: #16120f; color: var(--tag); }

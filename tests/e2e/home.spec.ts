@@ -18,10 +18,17 @@ test("home é renderizada no servidor, em pt-BR e com cabeçalhos de segurança"
 
 test("leva à loja de exemplo e ao painel", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByText("R$ 499,90")).toBeVisible();
   await expect(page.getByRole("link", { name: "Entrar no painel" })).toHaveAttribute("href", "/entrar");
   await page.getByRole("link", { name: "Ver loja de exemplo" }).first().click();
   await expect(page).toHaveURL(/\/loja\/demonstracao$/);
+});
+
+test("os planos abrem pelo início, com os preços", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Conheça nossos planos" }).first().click();
+  await expect(page.getByRole("heading", { level: 1, name: "Nossos planos" })).toBeVisible();
+  for (const price of ["59,90", "299,90", "499,90"]) await expect(page.getByText(price, { exact: false }).first()).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
 test("o tema escolhido vale já na resposta do servidor", async ({ page }) => {
