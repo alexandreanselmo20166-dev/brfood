@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Form, Link, redirect } from "react-router";
 import { PageHero } from "../components/PageHero";
 import { Sheet } from "../components/Sheet";
-import { StoreArt } from "../components/StoreArt";
+import { textOn } from "../lib/theme";
 import { cloudflareContext } from "../lib/context";
 import { FormError, slugify, text } from "../lib/forms";
 import { imageUrl } from "../lib/images";
@@ -16,8 +16,8 @@ export async function loader({ context }: Route.LoaderArgs) {
   const user = context.get(userContext);
   const [{ data: isAdmin }, { data: canCreate }] = await Promise.all([db.rpc("is_platform_admin"), db.rpc("can_create_store")]);
   const query = isAdmin
-    ? db.from("stores").select("slug,name,status,logo_path,cover_path")
-    : db.from("stores").select("slug,name,status,logo_path,cover_path,store_members!inner(user_id)").eq("store_members.user_id", user.id);
+    ? db.from("stores").select("slug,name,status,theme_color,logo_path,cover_path")
+    : db.from("stores").select("slug,name,status,theme_color,logo_path,cover_path,store_members!inner(user_id)").eq("store_members.user_id", user.id);
   const { data: stores, error } = await query.order("name");
   if (error) throw error;
   return { stores, isAdmin: !!isAdmin, canCreate: canCreate !== false, base: context.get(cloudflareContext).env.SUPABASE_URL };
@@ -47,7 +47,7 @@ export default function PanelHome({ loaderData, actionData }: Route.ComponentPro
   const [sheet, setSheet] = useState<boolean | null>(null);
   return (
     <>
-      <PageHero seed="suas-lojas" title="Suas lojas">
+      <PageHero title="Suas lojas">
         <p>Cada loja tem o próprio cardápio, o próprio link e os próprios pedidos.</p>
       </PageHero>
       <div className="wrap stack">
@@ -55,9 +55,9 @@ export default function PanelHome({ loaderData, actionData }: Route.ComponentPro
         <ul className="store-cards">
           {loaderData.stores.map((s) => (
             <li key={s.slug}>
-              {s.cover_path || s.logo_path
-                ? <img className="thumb" src={imageUrl(loaderData.base, s.cover_path ?? s.logo_path) ?? ""} alt="" />
-                : <StoreArt seed={s.slug} cols={6} rows={3} className="thumb" />}
+              {s.logo_path || s.cover_path
+                ? <img className="thumb" src={imageUrl(loaderData.base, s.logo_path ?? s.cover_path) ?? ""} alt="" />
+                : <span className="thumb" aria-hidden="true" style={{ background: s.theme_color ?? "#d32a1e", color: textOn(s.theme_color ?? "#d32a1e") }}>{s.name.slice(0, 1)}</span>}
               <Link to={`/painel/${s.slug}`} className="cover">{s.name}</Link>
               <span className={s.status === "approved" ? "status" : "status closed"}>{s.status === "approved" ? "no ar" : "ainda não publicada"}</span>
             </li>

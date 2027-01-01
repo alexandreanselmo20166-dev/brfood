@@ -57,7 +57,7 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
 
   return (
     <>
-      <PageHero seed={slug} title={`Pedidos de ${name}`}>
+      <PageHero title={`Pedidos de ${name}`}>
         <p>A lista se atualiza sozinha a cada 20 segundos.</p>
         <p><Link className="hero-button" to={`/painel/${slug}`}>Voltar para a loja</Link>{" "}<Link className="hero-button" to={`/gestao/${slug}/clientes`}>Ver clientes</Link></p>
       </PageHero>

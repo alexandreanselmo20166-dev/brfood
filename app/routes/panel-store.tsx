@@ -3,7 +3,6 @@ import { Form, Link } from "react-router";
 import { StyleForm, type Style } from "../components/StyleForm";
 import { Money } from "../components/Money";
 import { Sheet } from "../components/Sheet";
-import { StoreArt } from "../components/StoreArt";
 import { useSheet } from "../components/useSheet";
 import { ProductArt } from "../components/ProductArt";
 import { ExtraFields, SizeFields } from "../components/ExtraFields";
@@ -159,7 +158,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
   const logo = imageUrl(base, store.logo_path);
   const cover = imageUrl(base, store.cover_path);
   const saved: Style = {
-    color: store.theme_color ?? "#1b3fb5", heroText: store.hero_text_color, textColor: store.text_color,
+    color: store.theme_color ?? "#d32a1e", heroText: store.hero_text_color, textColor: store.text_color,
     titleScale: store.title_scale, textScale: store.text_scale,
   };
   const [sheet, setSheet] = useSheet<Open>(actionData);
@@ -192,7 +191,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
     } as React.CSSProperties}>
       <header className="store-hero canvas">
         <div className="canvas-art">
-          {cover ? <img className="mural" src={cover} alt="Capa atual" /> : <StoreArt seed={store.slug} cols={8} rows={8} className="mural" />}
+          {cover ? <img className="mural" src={cover} alt="Capa atual" /> : <div className="no-cover">{isMember ? "Sua loja ainda não tem foto de capa" : null}</div>}
           {isMember && <button type="button" className="pill on-art" onClick={() => setSheet({ kind: "capa" })}>Trocar capa</button>}
         </div>
         <div className="hero-panel">
