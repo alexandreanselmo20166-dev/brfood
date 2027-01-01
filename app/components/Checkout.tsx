@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import type { Account } from "../lib/account.server";
+import { readAddress } from "../lib/address";
+import { AddressFields } from "./AddressFields";
 import type { CartLine } from "../lib/cart";
 import { formatBRL } from "../lib/demo-stores";
 import { isPayment, PAYMENTS, whatsappLink, type Payment } from "../lib/order";
@@ -40,7 +42,7 @@ export function Checkout({ account, store, lines, subtotal, onSent }: Props) {
       whatsapp: whatsappLink(store.phone, {
         number: result.number, lines, totalCents: result.totalCents, payment: method,
         name: field("nome"),
-        address: field("recebimento") === "entrega" ? [field("endereco"), field("bairro")].filter(Boolean).join(", ") : null, notes: field("observacao"),
+        address: field("recebimento") === "entrega" ? [readAddress(draft), field("bairro")].filter(Boolean).join(", ") : null, notes: field("observacao"),
       }),
     });
     setDraft(null);
@@ -80,7 +82,7 @@ export function Checkout({ account, store, lines, subtotal, onSent }: Props) {
               {areas.map((n) => <option key={n.name} value={n.name}>{n.name}, {formatBRL(n.cents)}</option>)}
             </select>
           </label>
-          <label>Endereço<input key={account?.address ?? ""} name="endereco" defaultValue={account?.address ?? ""} required minLength={8} maxLength={300} autoComplete="street-address" placeholder="Rua, número, complemento" /></label>
+          <AddressFields key={account?.address ?? ""} value={account?.address} />
         </>
       )}
       <label>Seu nome<input name="nome" defaultValue={account?.name} required minLength={2} maxLength={80} autoComplete="name" /></label>

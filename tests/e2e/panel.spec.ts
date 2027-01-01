@@ -124,7 +124,9 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await customer.getByRole("button", { name: /^Adicionar/ }).click();
   await expect(customer.getByLabel("Distância até a loja")).toHaveCount(0);
   await customer.getByLabel("Bairro").selectOption("Centro");
-  await customer.getByLabel("Endereço").fill("Rua das Flores, 10");
+  await customer.getByLabel("Rua").fill("Rua das Flores");
+  await customer.getByLabel("Número").fill("10");
+  await customer.getByLabel("Ponto de referência").fill("Ao lado da praça");
   await customer.getByLabel("Seu nome").fill("Cliente Teste");
   await customer.getByLabel("Telefone com DDD").fill(`11 9${String(Date.now()).slice(-8)}`);
   await accessible(customer);
@@ -214,13 +216,15 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await customer.keyboard.press("Escape");
   await expect(account).toBeVisible();
   await account.getByLabel("Bairro").selectOption("Centro");
-  await account.getByLabel("Endereço").fill("Rua do Cadastro, 1");
+  await account.getByLabel("Rua").fill("Rua do Cadastro");
+  await account.getByLabel("Número").fill("1");
+  await account.getByLabel("Ponto de referência").fill("Portão azul");
   await accessible(customer);
   await account.getByRole("button", { name: "Salvar endereço" }).click();
   await expect(account).toHaveCount(0);
   await expect(customer.getByRole("button", { name: "Minha conta (Cliente)" })).toBeVisible();
   await customer.getByRole("button", { name: "Minha conta (Cliente)" }).click();
-  await expect(account).toContainText("Rua do Cadastro, 1, Centro");
+  await expect(account).toContainText("Rua do Cadastro, nº 1. Ref.: Portão azul, Centro");
   await account.getByRole("button", { name: "Sair da conta" }).click();
   await customer.getByRole("button", { name: "Entrar ou cadastrar" }).click();
   await account.getByRole("button", { name: "Já tenho cadastro" }).click();
@@ -241,7 +245,9 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await customer.getByRole("button", { name: /^Adicionar/ }).click();
   await expect(customer.locator("#carrinho")).toContainText("Sem Cebola. sem pressa");
   await customer.getByLabel("Bairro").selectOption("São Luiz");
-  await customer.getByLabel("Endereço").fill("Rua das Acácias, 20");
+  await customer.getByLabel("Rua").fill("Rua das Acácias");
+  await customer.getByLabel("Número").fill("20");
+  await customer.getByLabel("Ponto de referência").fill("Perto da escola");
   await expect(customer.getByLabel("Seu nome")).toHaveValue("Cliente Bairro");
   await accessible(customer);
   await customer.getByRole("button", { name: "Enviar pedido" }).click();
@@ -249,7 +255,7 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   // O endereço do pedido fica guardado na conta.
   await customer.reload();
   await customer.getByRole("button", { name: "Minha conta (Cliente)" }).click();
-  await expect(account).toContainText("Rua das Acácias, 20, São Luiz");
+  await expect(account).toContainText("Rua das Acácias, nº 20. Ref.: Perto da escola, São Luiz");
   await expect(account.getByText(/Marmita do dia \(Sem Cebola/)).toBeVisible();
   await accessible(customer);
   await account.getByRole("button", { name: "Fechar" }).click();
@@ -257,7 +263,7 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await page.getByRole("link", { name: "Ver pedidos" }).click();
   await expect(page.getByText("1x Marmita do dia (Média, Ovo frito)")).toBeVisible();
   await accessible(page);
-  await expect(page.getByText("Rua das Acácias, 20, São Luiz")).toBeVisible();
+  await expect(page.getByText("Rua das Acácias, nº 20. Ref.: Perto da escola, São Luiz")).toBeVisible();
   await expect(page.getByText("Sem Cebola. sem pressa")).toBeVisible();
   await page.getByRole("button", { name: "Aceitar" }).last().click();
   await expect(page.getByRole("heading", { name: /: Aceito$/ })).toBeVisible();
@@ -265,7 +271,7 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   // Cadastro de clientes da loja.
   await page.getByRole("link", { name: "Ver clientes" }).click();
   await expect(page.getByRole("heading", { name: "Cliente Bairro" })).toBeVisible();
-  await expect(page.getByText("Rua das Acácias, 20, São Luiz")).toBeVisible();
+  await expect(page.getByText("Rua das Acácias, nº 20. Ref.: Perto da escola, São Luiz")).toBeVisible();
   await accessible(page);
   await page.getByRole("link", { name: "Voltar para a loja" }).click();
   await page.getByRole("link", { name: "Ver pedidos" }).click();

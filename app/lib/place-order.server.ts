@@ -1,3 +1,4 @@
+import { readAddress } from "./address";
 import { digits, isPayment } from "./order";
 import type { CartItem } from "./cart";
 
@@ -16,13 +17,14 @@ export async function placeOrder(url: string, key: string, slug: string, form: F
     return fail("Não deu para ler o carrinho. Atualize a página.");
   }
   const delivery = field("recebimento") === "entrega";
+  if (delivery && !readAddress(form)) return fail("Informe a rua, o número e um ponto de referência.");
   const response = await fetcher(`${url}/rest/v1/rpc/place_order`, {
     method: "POST",
     headers: { apikey: key, "Content-Type": "application/json" },
     signal: AbortSignal.timeout(8000),
     body: JSON.stringify({
       p_slug: slug, p_items: items, p_delivery: delivery, p_distance_m: 0,
-      p_payment: payment, p_name: field("nome"), p_phone: digits(field("telefone")), p_address: delivery ? field("endereco") : "",
+      p_payment: payment, p_name: field("nome"), p_phone: digits(field("telefone")), p_address: delivery ? (readAddress(form) ?? "") : "",
       p_notes: field("observacao"), p_neighborhood: delivery ? field("bairro") || undefined : undefined, p_key: field("chave"), p_expected_total: Number(field("total")) || 0,
     }),
   });

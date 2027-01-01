@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
+import { AddressFields } from "./AddressFields";
 import { formatBRL } from "../lib/demo-stores";
 import type { Account, AccountResult } from "../lib/account.server";
 
@@ -44,7 +45,7 @@ export function AccountDialog({ needsAddress, areas, account, google, slug, stor
                   {areas.map((name) => <option key={name}>{name}</option>)}
                 </select>
               </label>
-              <label>Endereço<input name="endereco" required minLength={8} maxLength={300} autoComplete="street-address" placeholder="Rua, número, complemento" defaultValue={account.address ?? ""} /></label>
+              <AddressFields value={account.address} />
               {fetcher.data && !fetcher.data.ok && <p className="error" role="alert">{fetcher.data.error}</p>}
               <button className="solid" name="intent" value="endereco" disabled={fetcher.state !== "idle"}>Salvar endereço</button>
             </fetcher.Form>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { data, isRouteErrorResponse } from "react-router";
+import { parseAddress, readAddress } from "../lib/address";
 import { AccountDialog } from "../components/AccountDialog";
 import { CategoryNav } from "../components/CategoryNav";
 import { Checkout } from "../components/Checkout";
@@ -78,12 +79,12 @@ export async function action({ params, context, request }: Route.ActionArgs) {
       return data({ account: true, ok: result.ok, error: result.error } as AccountResult, { headers });
     }
     case "endereco": {
-      const address = String(form.get("endereco") ?? "").trim();
+      const address = readAddress(form);
       const neighborhood = String(form.get("bairro") ?? "").trim();
       const fail = (error: string) => data({ account: true, ok: false, error } as AccountResult);
       if (!token) return fail("Entre na sua conta novamente.");
       if (!neighborhood) return fail("Escolha o bairro.");
-      if (address.length < 8 || address.length > 300) return fail("Informe a rua e o número.");
+      if (!address) return fail("Informe a rua, o número e um ponto de referência.");
       try {
         // A chave aleatória não corresponde a pedido nenhum: só o endereço é gravado.
         await rpc(url, key, "customer_save", { p_slug: slug, p_token: token, p_name: "", p_address: address, p_neighborhood: neighborhood, p_key: crypto.randomUUID() });
@@ -102,7 +103,7 @@ export async function action({ params, context, request }: Route.ActionArgs) {
     const delivery = form.get("recebimento") === "entrega";
     await rpc(url, key, "customer_save", {
       p_slug: slug, p_token: token, p_name: String(form.get("nome") ?? ""),
-      p_address: delivery ? String(form.get("endereco") ?? "") : "", p_neighborhood: delivery ? String(form.get("bairro") ?? "") : "", p_key: String(form.get("chave") ?? ""),
+      p_address: delivery ? (readAddress(form) ?? "") : "", p_neighborhood: delivery ? String(form.get("bairro") ?? "") : "", p_key: String(form.get("chave") ?? ""),
     }).catch(() => null); // o pedido já foi feito; o endereço salvo é só conveniência
   }
   return result;
@@ -156,7 +157,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
   const itemCount = lines.reduce((n, l) => n + l.quantity, 0);
   const areas = store.neighborhoods;
   // Quem está na conta precisa ter um endereço num bairro atendido (loja só com retirada não pede).
-  const needsAddress = !!account && areas.length > 0 && (!account.address || !areas.some((n) => n.name === account.neighborhood));
+  const needsAddress = !!account && areas.length > 0 && (!parseAddress(account.address) || !areas.some((n) => n.name === account.neighborhood));
   const deliveryFrom = areas.length ? Math.min(...areas.map((n) => n.cents)) : null;
 
   return (
