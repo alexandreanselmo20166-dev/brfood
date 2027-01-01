@@ -1,24 +1,25 @@
 import { Link } from "react-router";
 import { read } from "../lib/central.server";
-import { storeChip, type AdminStore, type Overview } from "../lib/central";
+import { storeChip, type AdminStore, type Overview, type StoreRequest } from "../lib/central";
 import { formatBRL } from "../lib/demo-stores";
 import { dbContext } from "../lib/panel.server";
 import type { Route } from "./+types/central-home";
 
 export async function loader({ context }: Route.LoaderArgs) {
   const db = context.get(dbContext);
-  const [overview, stores] = await Promise.all([read<Overview>(db, "admin_overview"), read<AdminStore[]>(db, "admin_stores")]);
-  return { overview, attention: stores.filter((s) => storeChip(s).tone !== "good") };
+  const [overview, stores, requests] = await Promise.all([read<Overview>(db, "admin_overview"), read<AdminStore[]>(db, "admin_stores"), read<StoreRequest[]>(db, "admin_requests")]);
+  return { overview, pending: requests.filter((r) => r.status === "pendente").length, attention: stores.filter((s) => storeChip(s).tone !== "good") };
 }
 
 const weekday = (day: string) => new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`)).replace(".", "");
 
 export default function CentralHome({ loaderData }: Route.ComponentProps) {
-  const { overview, attention } = loaderData;
+  const { overview, attention, pending } = loaderData;
   const max = Math.max(1, ...overview.days.map((d) => d.orders));
   return (
     <>
       <h1>Resumo de hoje</h1>
+      {pending > 0 && <p className="alert"><Link to="/central/cadastros">{pending === 1 ? "1 cadastro de loja aguarda" : `${pending} cadastros de loja aguardam`} a sua aprovação</Link></p>}
       <dl className="kpis">
         <div><dt>Pedidos</dt><dd>{overview.orders_today}</dd></div>
         <div><dt>Vendas nas lojas</dt><dd>{formatBRL(overview.sales_today)}</dd></div>

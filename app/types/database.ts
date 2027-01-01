@@ -551,6 +551,15 @@ isOneToOne: false
 "store_report":
 { Args: { "p_from": string,"p_store": string,"p_to": string }; Returns: Json
                            },
+"admin_requests":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_decide_request":
+{ Args: { "p_approve": boolean,"p_id": string }; Returns: undefined
+                           },
+"panel_access":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "can_create_store":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },

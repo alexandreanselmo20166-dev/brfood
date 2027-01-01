@@ -76,6 +76,7 @@ export default function Home() {
           <p className="sign-actions">
             <Link to="/loja/demonstracao" className="cta outline">Ver demonstração</Link>
             <Link to="/planos" className="cta">Conheça nossos planos</Link>
+            <Link to="/cadastro" className="cta outline">Cadastrar minha loja</Link>
           </p>
         </section>
       </main>

@@ -62,3 +62,11 @@ main.site-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(
 .plans h2 { font-family: var(--font-text); font-weight: 800; font-size: 1rem; margin: 0; text-transform: none; }
 .plans .cta { margin-top: var(--s4); }
 .plans li:not(.best) .cta { background: #16120f; border-color: #16120f; color: var(--tag); }
+.signup { display: grid; gap: var(--s4); width: min(100%, 32rem); }
+.signup label { display: grid; gap: var(--s2); font-weight: 600; }
+.signup input:not([type="checkbox"]) { width: 100%; min-height: 3.25rem; padding-inline: var(--s3); border: 2px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: 400 1rem var(--font-text); }
+.signup small { color: var(--muted); font-weight: 400; }
+.signup .agree { grid-template-columns: auto minmax(0, 1fr); align-items: start; font-weight: 400; }
+.signup .agree input { width: 1.5rem; height: 1.5rem; }
+.signup .cta { cursor: pointer; font: 800 1rem var(--font-text); }
+.signup .trap { position: absolute; left: -100vw; }

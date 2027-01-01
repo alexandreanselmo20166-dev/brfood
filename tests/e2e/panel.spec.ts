@@ -14,6 +14,17 @@ async function accessible(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()?.width ?? 0);
 }
 
+test("quem tem conta sem aprovação não abre o painel", async ({ page }) => {
+  await page.goto("/entrar");
+  await page.getByLabel("E-mail").fill(process.env.PANEL_OUTSIDER ?? "");
+  await page.getByLabel("Senha").fill(password);
+  await page.getByRole("button", { name: "Entrar" }).click();
+  await expect(page.getByRole("alert")).toContainText("ainda não foi aprovado");
+  await accessible(page);
+  await page.goto("/painel");
+  await expect(page).toHaveURL(/\/entrar/);
+});
+
 test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ page, browser, request }) => {
   test.setTimeout(90_000);
   await page.route("https://servicodados.ibge.gov.br/**", (route) => route.fulfill({ json: [{ nome: "Itu" }] }));
@@ -346,6 +357,24 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await page.getByLabel("Autorizar um lojista novo").fill("novo-lojista@teste.local");
   await page.getByRole("button", { name: "Autorizar" }).click();
   await expect(page.getByText("novo-lojista@teste.local")).toBeVisible();
+  await accessible(page);
+  // Loja interessada pede o cadastro; o administrador aprova.
+  const interested = `Loja Interessada ${Date.now()}`;
+  await customer.goto("/cadastro");
+  await customer.getByLabel("Nome da loja").fill(interested);
+  await customer.getByLabel("Seu nome").fill("Maria");
+  await customer.getByLabel("E-mail da sua conta Google").fill(`interessada${Date.now()}@teste.local`);
+  await customer.getByLabel("WhatsApp com DDD").fill("41 99999-0000");
+  await customer.getByLabel("Cidade", { exact: true }).fill("Curitiba");
+  await customer.getByRole("checkbox").check();
+  await accessible(customer);
+  await customer.getByRole("button", { name: "Enviar cadastro" }).click();
+  await expect(customer.getByRole("heading", { name: "Cadastro enviado" })).toBeVisible();
+  await page.getByRole("link", { name: "Cadastros", exact: true }).click();
+  await expect(page.getByText(interested)).toBeVisible();
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.getByRole("button", { name: "Aprovar" }).click();
+  await expect(page.getByRole("link", { name: "Avisar no WhatsApp" })).toBeVisible();
   await accessible(page);
   // Quem não entrou não chega à Central.
   expect((await customer.request.get("/central")).url()).toContain("/entrar");
