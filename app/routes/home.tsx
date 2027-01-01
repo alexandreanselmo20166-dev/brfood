@@ -40,8 +40,7 @@ export default function Home() {
               <h1>O delivery com o nome da sua loja</h1>
               <p>Um cardápio online com link próprio. O cliente pede, o pedido chega no seu painel e o dinheiro vai direto para você.</p>
               <p className="sign-actions">
-                <Link to="/planos" className="cta">Conheça nossos planos</Link>
-                <Link to="/loja/demonstracao" className="cta outline">Ver loja de exemplo</Link>
+                <Link to="/loja/demonstracao" className="cta">Ver loja de exemplo</Link>
                 <Link to="/entrar" className="cta outline">Entrar no painel</Link>
                               </p>
             </div>
