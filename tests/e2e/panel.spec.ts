@@ -290,6 +290,9 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
     };
     Object.defineProperty(navigator, "usb", { configurable: true, value: { requestDevice: async () => device, getDevices: async () => [device] } });
   });
+  await page.getByText("Imprimir sem abrir a janela (Windows)").click();
+  await expect(page.getByText("--kiosk-printing")).toBeVisible();
+  await accessible(page);
   await page.getByLabel("USB direto").check();
   await page.getByRole("button", { name: "Conectar impressora" }).click();
   await expect(page.getByRole("status")).toHaveText("Conectada: Térmica de teste");

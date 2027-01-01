@@ -25,7 +25,8 @@ export default function PanelPrinter({ loaderData }: Route.ComponentProps) {
   const [settings, setSettings] = useState<PrinterSettings>(DEFAULT_PRINTER);
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null);
   const [test, setTest] = useState(0);
-  useEffect(() => setSettings(loadPrinter()), []);
+  const [origin, setOrigin] = useState("");
+  useEffect(() => { setSettings(loadPrinter()); setOrigin(location.origin); }, []);
   useEffect(() => { if (test) window.print(); }, [test]);
 
   const change = (patch: Partial<PrinterSettings>) => {
@@ -56,6 +57,21 @@ export default function PanelPrinter({ loaderData }: Route.ComponentProps) {
             </label>
           ))}
         </fieldset>
+
+        {mode === "sistema" && (
+          <details className="silent">
+            <summary>Imprimir sem abrir a janela (Windows)</summary>
+            <ol>
+              <li>Em Configurações do Windows, Impressoras e scanners, desligue “Permitir que o Windows gerencie minha impressora padrão”.</li>
+              <li>Clique na impressora de cupom e escolha “Definir como padrão”.</li>
+              <li>Na área de trabalho, copie o atalho do Chrome e chame de “Pedidos”.</li>
+              <li>Botão direito no atalho, Propriedades. No campo Destino, depois do que já está escrito, dê um espaço e cole:
+                <code>--kiosk-printing --user-data-dir="C:\painel-loja" {origin}/entrar</code>
+              </li>
+              <li>Abra o painel sempre por esse atalho, entre com a sua conta e toque em “Imprimir teste”.</li>
+            </ol>
+          </details>
+        )}
 
         {mode !== "sistema" && (
           <button type="button" className="solid big" onClick={() => run(async () => `Conectada: ${await connect(mode)}`)}>Conectar impressora</button>
