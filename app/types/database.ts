@@ -524,6 +524,24 @@ isOneToOne: false
             "is_platform_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"admin_overview":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_stores":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_people":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"admin_set_paid_until":
+{ Args: { "p_date": string,"p_store": string }; Returns: undefined
+                           },
+"admin_set_access":
+{ Args: { "p_allowed": boolean,"p_email": string }; Returns: undefined
+                           },
+"admin_add_owner":
+{ Args: { "p_email": string,"p_store": string }; Returns: undefined
+                           },
 "can_create_store":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },

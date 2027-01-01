@@ -20,7 +20,7 @@ export async function loader({ context }: Route.LoaderArgs) {
     : db.from("stores").select("slug,name,status,logo_path,cover_path,store_members!inner(user_id)").eq("store_members.user_id", user.id);
   const { data: stores, error } = await query.order("name");
   if (error) throw error;
-  return { stores, canCreate: canCreate !== false, base: context.get(cloudflareContext).env.SUPABASE_URL };
+  return { stores, isAdmin: !!isAdmin, canCreate: canCreate !== false, base: context.get(cloudflareContext).env.SUPABASE_URL };
 }
 
 export async function action({ request, context }: Route.ActionArgs) {
@@ -51,6 +51,7 @@ export default function PanelHome({ loaderData, actionData }: Route.ComponentPro
         <p>Cada loja tem o próprio cardápio, o próprio link e os próprios pedidos.</p>
       </PageHero>
       <div className="wrap stack">
+        {loaderData.isAdmin && <Link to="/central" className="hero-button">Abrir a Central do administrador</Link>}
         <ul className="store-cards">
           {loaderData.stores.map((s) => (
             <li key={s.slug}>
