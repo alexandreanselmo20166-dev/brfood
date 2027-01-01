@@ -1,10 +1,13 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Form, Link, useRevalidator } from "react-router";
 import { PageHero } from "../components/PageHero";
+import { Receipt } from "../components/Receipt";
 import { formatBRL } from "../lib/demo-stores";
 import { FormError } from "../lib/forms";
 import { isPayment, PAYMENTS } from "../lib/order";
 import { check, dbContext, formAction, loadStore, requireUserMiddleware, userContext } from "../lib/panel.server";
+import { DEFAULT_PRINTER, escpos, loadPrinter, type ReceiptOrder } from "../lib/printer";
+import { send } from "../lib/printer-device";
 import type { Database } from "../types/database";
 import type { Route } from "./+types/panel-orders";
 
@@ -28,7 +31,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const db = context.get(dbContext);
   const { store, isMember } = await loadStore(db, context.get(userContext).id, params.slug);
   const { data: orders, error } = await db.from("orders")
-    .select("id,number,status,payment_method,total_cents,contact_name,contact_phone,delivery_address,notes,created_at,order_items(id,name,quantity,notes,order_item_options(name))")
+    .select("id,number,status,payment_method,subtotal_cents,delivery_fee_cents,total_cents,contact_name,contact_phone,delivery_address,notes,created_at,order_items(id,name,quantity,notes,order_item_options(name))")
     .eq("store_id", store.id).order("created_at", { ascending: false }).limit(50);
   if (error) throw error;
   return { slug: store.slug, name: store.name, timezone: store.timezone, isMember, orders };
@@ -38,11 +41,14 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const db = context.get(dbContext);
   await loadStore(db, context.get(userContext).id, params.slug);
   const form = await request.formData();
-  return formAction(async () => {
+  const result = await formAction(async () => {
     const to = String(form.get("para")) as Status;
     if (!Object.values(NEXT).flat().some(([status]) => status === to)) throw new FormError("Ação desconhecida.");
     check(await db.rpc("transition_order", { p_order: String(form.get("id")), p_to: to }));
   });
+  // Aceitou pelo botão "e imprimir": a tela abre a impressão deste pedido.
+  const print = form.get("para") === "aceito" && "error" in result && result.error === null;
+  return print ? { error: null, print: String(form.get("id")), at: Date.now() } : result;
 }
 
 export default function PanelOrders({ loaderData, actionData }: Route.ComponentProps) {
@@ -55,6 +61,37 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
   }, [revalidate]);
   const time = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: timezone });
 
+  // Configuração feita na tela "Impressora", guardada neste aparelho.
+  const [printer, setPrinter] = useState(DEFAULT_PRINTER);
+  useEffect(() => setPrinter(loadPrinter()), []);
+  const [printError, setPrintError] = useState<string | null>(null);
+
+  const [job, setJob] = useState<{ id: string; at: number } | null>(null);
+  const accepted = actionData && "print" in actionData ? actionData : null;
+  if (printer.auto && accepted?.print && accepted.at && accepted.at > (job?.at ?? 0)) setJob({ id: accepted.print, at: accepted.at });
+  const receiptOf = (order: (typeof orders)[number]): ReceiptOrder => {
+    const delivery = order.delivery_address as { texto?: string; bairro?: string } | null;
+    return {
+      number: order.number, date: time.format(new Date(order.created_at)),
+      payment: isPayment(order.payment_method) ? PAYMENTS[order.payment_method] : order.payment_method,
+      subtotalCents: order.subtotal_cents, feeCents: order.delivery_fee_cents, totalCents: order.total_cents,
+      name: order.contact_name ?? "", phone: order.contact_phone ?? "",
+      address: delivery && [delivery.texto, delivery.bairro].filter(Boolean).join(", "), notes: order.notes,
+      items: order.order_items.map((i) => ({ id: i.id, quantity: i.quantity, name: i.name, notes: i.notes, options: i.order_item_options.map((o) => o.name) })),
+    };
+  };
+  const printing = job && orders.find((o) => o.id === job.id);
+  useEffect(() => {
+    if (!job) return;
+    const settings = loadPrinter();
+    const order = orders.find((o) => o.id === job.id);
+    if (settings.mode === "sistema") window.print();
+    else if (order) send(settings.mode, escpos(name, receiptOf(order), settings.paper), settings.copies)
+      .then(() => setPrintError(null))
+      .catch((error: unknown) => setPrintError(error instanceof Error ? error.message : "A impressora não respondeu."));
+    // Só um novo pedido de impressão (job) dispara; a atualização automática da lista, não.
+  }, [job]);
+
   return (
     <>
       <PageHero title={`Pedidos de ${name}`}>
@@ -64,6 +101,8 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
       <div className="wrap tickets">
       {actionData?.error && <p className="error toast" role="alert">{actionData.error}</p>}
       {orders.length === 0 && <p>Nenhum pedido ainda. Divulgue o link da loja para os clientes.</p>}
+      {printError && <p className="error toast" role="alert">{printError}</p>}
+      <p className="paper"><Link className="pill" to={`/painel/${slug}/impressora`}>Configurar impressora</Link></p>
       {orders.map((order) => {
         const delivery = order.delivery_address as { texto?: string; bairro?: string } | null;
         const address = delivery && [delivery.texto, delivery.bairro].filter(Boolean).join(", ");
@@ -87,14 +126,20 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
               <Form method="post" className="buttons" preventScrollReset>
                 <input type="hidden" name="id" value={order.id} />
                 {(NEXT[order.status] ?? []).map(([to, label], i) => (
-                  <button key={to} className={i === 0 ? "solid" : "ghost"} name="para" value={to}>{label}</button>
+                  <button key={to} className={i === 0 ? "solid" : "ghost"} name="para" value={to}>
+                    {to === "aceito" ? (order.payment_method === "pix" ? "Pix recebido: aceitar e imprimir" : "Aceitar e imprimir") : label}
+                  </button>
                 ))}
               </Form>
+            )}
+            {order.status !== "recusado" && order.status !== "cancelado" && order.status !== "recebido" && (
+              <button type="button" className="link-button" onClick={() => setJob({ id: order.id, at: Date.now() })}>Imprimir cupom</button>
             )}
           </section>
         );
       })}
       </div>
+      {printing && printer.mode === "sistema" && <Receipt store={name} order={receiptOf(printing)} paper={printer.paper} />}
     </>
   );
 }
