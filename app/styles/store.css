@@ -50,6 +50,7 @@
 .account-button span { max-width: 5.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hero-panel .theme.compact { display: grid; place-items: center; width: var(--touch); padding: 0; }
 .logo { width: 4.5rem; height: 4.5rem; margin-top: var(--s5); object-fit: contain; background: #fff; border-radius: 6px; padding: var(--s1); }
+.logo[src*="forma=redondo"] { border-radius: 50%; padding: 0; }
 /* O tamanho do nome acompanha a maior palavra, para não quebrar no meio. */
 .hero-panel h1 { font-size: calc(clamp(2.5rem, 190cqi / var(--chars), 4.75rem) * var(--title-scale, 1)); line-height: 1.02; margin-block: var(--s5) var(--s2); overflow-wrap: anywhere; }
 .logo + h1 { margin-top: var(--s3); }

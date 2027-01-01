@@ -54,10 +54,22 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   for (const [open, field, button] of [["Colocar logo", "Logo da loja", "Salvar logo"], ["Trocar capa", "Capa (fundo do topo)", "Salvar capa"]] as const) {
     await page.getByRole("button", { name: open }).click();
     await sheet.getByLabel(field).setInputFiles(picture);
+    // Recorte: zoom, posição, formato (na logo) e prévia de como fica.
+    const crop = sheet.getByRole("img", { name: /Recorte da imagem/ });
+    await expect(crop).toBeVisible();
+    await sheet.getByLabel("Zoom").fill("2");
+    await crop.press("ArrowLeft");
+    if (button === "Salvar logo") {
+      await sheet.getByLabel("Redondo").check();
+      await expect(crop).toHaveAttribute("data-shape", "redondo");
+    }
+    await expect(sheet.getByRole("img", { name: button === "Salvar logo" ? "Prévia da logo" : "Prévia no celular" })).toBeVisible();
+    await accessible(page);
     await sheet.getByRole("button", { name: button }).click();
     await expect(sheet).toHaveCount(0);
   }
   await expect(page.getByRole("button", { name: "Trocar logo" })).toBeVisible();
+  await expect(page.locator(".logo-slot img")).toHaveAttribute("src", /\.webp\?forma=redondo$/);
 
   await page.getByRole("button", { name: "Nova categoria" }).click();
   await sheet.getByLabel("Nome da categoria").fill("Marmitas");
