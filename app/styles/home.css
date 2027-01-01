@@ -48,3 +48,13 @@ main.site-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(
 .site-foot { padding-block: var(--s5); border-top: 2px solid var(--line); }
 .site-foot a { display: inline-flex; align-items: center; min-height: var(--touch); color: inherit; }
 .site { padding-bottom: 0; font-size: 1rem; }
+
+.sign-link { display: inline-flex; align-items: center; min-height: var(--touch); color: inherit; font-weight: 600; }
+#planos { scroll-margin-top: var(--s4); }
+.plans { display: grid; gap: var(--s4); margin: 0; padding: 0; list-style: none; }
+.plans li { display: grid; gap: var(--s1); align-content: start; padding: var(--s5) var(--s4); border: 2px solid var(--text); border-radius: 8px; }
+.plans h3 { font-size: 1rem; }
+.plans .price { font: 400 3rem/1.1 var(--font-display); }
+.plans .save { justify-self: start; margin-top: var(--s2); padding: var(--s1) var(--s3); background: var(--tag); color: #16120f; font-weight: 800; }
+.plans .best { border-color: var(--store); background: var(--store); color: var(--on-store); }
+@media (min-width: 56rem) { .plans { grid-template-columns: repeat(3, 1fr); } }

@@ -1,5 +1,7 @@
 import { Link } from "react-router";
 import { ThemeToggle } from "../components/ThemeToggle";
+import { formatBRL } from "../lib/demo-stores";
+import { PLANS, monthly, savings } from "../lib/plans";
 import "../styles/home.css";
 import type { Route } from "./+types/home";
 
@@ -42,6 +44,7 @@ export default function Home() {
               <p className="sign-actions">
                 <Link to="/loja/demonstracao" className="cta">Ver loja de exemplo</Link>
                 <Link to="/entrar" className="cta outline">Entrar no painel</Link>
+                <a href="#planos" className="sign-link">Ver preços</a>
               </p>
             </div>
             <figure className="slip">
@@ -69,6 +72,19 @@ export default function Home() {
           <dl className="board">
             {FEATURES.map(([title, body]) => <div key={title}><dt>{title}</dt><dd>{body}</dd></div>)}
           </dl>
+        </section>
+        <section id="planos" aria-labelledby="precos">
+          <h2 id="precos">Planos por loja</h2>
+          <ul className="plans">
+            {PLANS.map((plan) => (
+              <li key={plan.months} className={plan.months === 12 ? "best" : undefined}>
+                <h3>{plan.name}</h3>
+                <p className="price">{formatBRL(plan.cents)}</p>
+                <p>{plan.months === 1 ? "Cobrado a cada mês" : `Equivale a ${formatBRL(monthly(plan))} por mês`}</p>
+                {savings(plan) > 0 && <p className="save">Economia de {formatBRL(savings(plan))}</p>}
+              </li>
+            ))}
+          </ul>
         </section>
         <section className="closing" aria-labelledby="veja">
           <h2 id="veja">Veja como o seu cliente vai pedir</h2>
