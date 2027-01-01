@@ -28,6 +28,8 @@ test("os planos abrem pelo início, com os preços", async ({ page }) => {
   await page.getByRole("link", { name: "Conheça nossos planos" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "Nossos planos" })).toBeVisible();
   for (const price of ["59,90", "299,90", "499,90"]) await expect(page.getByText(price, { exact: false }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Quero este plano" })).toHaveCount(3);
+  await expect(page.getByRole("link", { name: "Chamar no WhatsApp" })).toHaveAttribute("href", /wa\.me\/5541984948261\?text=/);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
