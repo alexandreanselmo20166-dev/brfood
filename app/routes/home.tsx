@@ -1,98 +1,89 @@
-import { Form, Link } from "react-router";
-import { Plate } from "../components/Plate";
+import { Link } from "react-router";
 import { ThemeToggle } from "../components/ThemeToggle";
-import { Tiles } from "../components/Tiles";
-import { CATEGORIES, STORES, filterStores, formatBRL } from "../lib/demo-stores";
+import "../styles/home.css";
 import type { Route } from "./+types/home";
 
 export function meta(): Route.MetaDescriptors {
   return [
-    { title: "Delivery perto de casa" },
-    { name: "description", content: "Peça comida das lojas do seu bairro. Protótipo com lojas de demonstração." },
+    { title: "Delivery com o nome da sua loja" },
+    { name: "description", content: "Cardápio online com link próprio para lojas de comida: o cliente pede, o pedido chega no seu painel e o dinheiro vai direto para você." },
   ];
 }
 
-// Filtro no servidor: a busca funciona mesmo antes de o JavaScript carregar.
-export function loader({ request }: Route.LoaderArgs) {
-  const params = new URL(request.url).searchParams;
-  const query = (params.get("q") ?? "").slice(0, 60);
-  const category = params.get("categoria") ?? "";
-  return { query, category, stores: filterStores(STORES, query, category) };
-}
+// Só o que o sistema já faz. Não prometer aqui o que ainda não existe.
+const STEPS = [
+  ["Monte o cardápio", "Fotos, preços, tamanhos e adicionais, do jeito que a sua loja vende."],
+  ["Divulgue o seu link", "Mande no WhatsApp, coloque na bio ou imprima no balcão."],
+  ["Receba o pedido", "Ele aparece no painel com o endereço, a forma de pagamento e as observações."],
+] as const;
 
-export default function Home({ loaderData }: Route.ComponentProps) {
-  const { query, category, stores } = loaderData;
+const FEATURES = [
+  ["Cara própria", "Sua cor, seu logo e sua foto de capa."],
+  ["Taxa por bairro", "Você escolhe onde entrega e quanto cobra."],
+  ["Do jeito do cliente", "Ele escolhe o tamanho, soma adicionais e tira ingredientes."],
+  ["Seus clientes", "Cada loja tem o próprio cadastro, separado das outras."],
+  ["Vendas e balanço", "Faturamento, mais vendidos e o que sobrou depois das despesas."],
+  ["Pagamento direto", "Pix para a sua chave, ou dinheiro e cartão na entrega."],
+] as const;
+
+export default function Home() {
   return (
-    <>
-      <a className="skip" href="#lojas">Pular para as lojas</a>
-      <header className="hero" id="inicio">
+    <div className="site">
+      <header className="sign">
         <div className="wrap">
-          <div className="bar">
-            <p>Entregar na Rua das Flores, 120</p>
+          <div className="sign-bar">
+            <p>Para lojas de comida</p>
             <ThemeToggle />
           </div>
-          <div className="lead">
-          <div>
-          <h1>Bom apetite começa perto de casa</h1>
-          <Form method="get" className="search" role="search" preventScrollReset>
-            <label htmlFor="busca" className="sr-only">Buscar loja ou tipo de comida</label>
-            <input key={query} id="busca" name="q" type="search" defaultValue={query} placeholder="Pizza, lanche, açaí" maxLength={60} />
-            <button type="submit">Buscar</button>
-          </Form>
-          </div>
-        <section className="again" aria-labelledby="de-novo">
-          <div>
-            <h2 id="de-novo">Seu último pedido</h2>
-            <p>Margherita, Forno Exemplo</p>
-          </div>
-          <strong>{formatBRL(5400)}</strong>
-        </section>
+          <div className="sign-body">
+            <div className="sign-copy">
+              <h1>O delivery com o nome da sua loja</h1>
+              <p>Um cardápio online com link próprio. O cliente pede, o pedido chega no seu painel e o dinheiro vai direto para você.</p>
+              <p className="sign-actions">
+                <Link to="/planos" className="cta">Conheça nossos planos</Link>
+                <Link to="/loja/demonstracao" className="cta outline">Ver loja de exemplo</Link>
+                <Link to="/entrar" className="cta outline">Entrar no painel</Link>
+                              </p>
+            </div>
+            <figure className="slip">
+              <figcaption>Exemplo de pedido no painel</figcaption>
+              <ul>
+                <li><span>1x Açaí 500 ml (com granola)</span></li>
+                <li><span>1x X-salada</span><strong>Sem cebola</strong></li>
+              </ul>
+              <p><span>Entrega no Centro</span></p>
+              <p className="slip-total"><span>Total no Pix</span><b>R$ 41,00</b></p>
+            </figure>
           </div>
         </div>
       </header>
-      {/* A chave faz os azulejos se reencaixarem quando o filtro muda. */}
-      <Tiles key={`${category}|${query}`} />
 
-      <main className="wrap">
-        <section id="lojas" aria-labelledby="titulo-lojas">
-          <h2 id="titulo-lojas">Lojas perto de você</h2>
-          <ul className="filters">
-            {["", ...CATEGORIES].map((c) => (
-              <li key={c}>
-                <Link to={c ? `/?categoria=${encodeURIComponent(c)}` : "/"} aria-current={category === c ? "true" : undefined} preventScrollReset>
-                  {c || "Todas"}
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <p className="sr-only" role="status">{stores.length === 1 ? "1 loja" : `${stores.length} lojas`}</p>
-          {stores.length === 0 ? (
-            <div className="empty">
-              <p>Nenhuma loja com “{query || category}” por aqui. <Link to="/">Ver todas as lojas</Link></p>
-            </div>
-          ) : (
-            <ul className="stores">
-              {stores.map((s) => (
-                <li key={s.name}>
-                  <Plate dish={s.dish} />
-                  <h3>{s.name}</h3>
-                  <p>{s.minutes}</p>
-                  <p>Entrega {formatBRL(s.feeCents)}</p>
-                </li>
-              ))}
-            </ul>
-          )}
+      <main className="wrap site-main">
+        <section aria-labelledby="como">
+          <h2 id="como">Como funciona</h2>
+          <ol className="steps">
+            {STEPS.map(([title, body]) => <li key={title}><h3>{title}</h3><p>{body}</p></li>)}
+          </ol>
         </section>
-        <p><Link to="/loja/demonstracao">Ver uma loja de exemplo</Link></p>
-        <p className="note">Protótipo: endereço, pedido, lojas e valores são de demonstração.</p>
-        <p><Link to="/privacidade">Política de privacidade</Link></p>
+        <section aria-labelledby="painel">
+          <h2 id="painel">O que vem junto</h2>
+          <dl className="board">
+            {FEATURES.map(([title, body]) => <div key={title}><dt>{title}</dt><dd>{body}</dd></div>)}
+          </dl>
+        </section>
+        <section className="closing" aria-labelledby="veja">
+          <h2 id="veja">Veja como o seu cliente vai pedir</h2>
+          <p>A loja de exemplo é fictícia e não envia pedido de verdade.</p>
+          <p className="sign-actions">
+            <Link to="/loja/demonstracao" className="cta outline">Ver loja de exemplo</Link>
+            <Link to="/planos" className="cta">Conheça nossos planos</Link>
+          </p>
+        </section>
       </main>
 
-      <nav className="tabs" aria-label="Atalhos">
-        <a href="#inicio">Início</a>
-        <a href="#busca">Buscar</a>
-        <a href="#lojas">Lojas</a>
-      </nav>
-    </>
+      <footer className="site-foot">
+        <div className="wrap"><Link to="/privacidade">Política de privacidade</Link></div>
+      </footer>
+    </div>
   );
 }

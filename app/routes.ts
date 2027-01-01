@@ -22,6 +22,7 @@ export default [
     route("gestao/:slug/balanco", "routes/store-balance.tsx"),
     route("gestao/:slug/clientes", "routes/store-clients.tsx"),
   ]),
+  route("planos", "routes/plans.tsx"),
   route("privacidade", "routes/privacy.tsx"),
   route("health", "routes/health.ts"),
   route("robots.txt", "routes/robots.ts"),
