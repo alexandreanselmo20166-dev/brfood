@@ -32,6 +32,7 @@
 .store-cards { list-style: none; margin: 0; padding: 0; border-top: 2px solid var(--text); }
 .store-cards li { position: relative; display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); column-gap: var(--s4); align-content: center; padding-block: var(--s4); border-bottom: 2px solid var(--text); }
 .thumb { grid-row: span 2; display: grid; place-items: center; width: 4.5rem; height: 4.5rem; object-fit: cover; border-radius: 6px; font: 400 2rem var(--font-display); text-transform: uppercase; }
+.thumb[src*="forma=redondo"] { border-radius: 50%; }
 .store-cards .cover { align-self: end; font: 400 1.5rem/1.15 var(--font-display); text-transform: uppercase; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
 .store-cards .status { align-self: start; }
 .store-cards .status::before { background: var(--folha); }
@@ -194,3 +195,23 @@ button.pill:active { transform: scale(0.96); }
 .silent ol { display: grid; gap: var(--s2); padding-left: 1.25rem; }
 .silent code { display: block; margin-top: var(--s2); padding: var(--s3); border: 2px dashed var(--line); border-radius: 6px; overflow-wrap: anywhere; user-select: all; }
 .split-form .google { display: flex; align-items: center; justify-content: center; min-height: 3.25rem; border: 2px solid var(--line); text-decoration: none; }
+.cropper { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: var(--s3); }
+.cropper .upload { justify-self: stretch; }
+.cropper canvas { width: min(100%, 17.5rem); height: auto; border: 2px solid var(--line); border-radius: 6px; cursor: grab; touch-action: none;
+  /* Xadrez: mostra o que ficará transparente. */
+  background: repeating-conic-gradient(#8883 0 25%, transparent 0 50%) 0 0 / 1rem 1rem; }
+.cropper[data-kind="capa"] canvas { width: 100%; }
+.cropper canvas[data-shape="redondo"] { border-radius: 50%; }
+.cropper canvas:active { cursor: grabbing; }
+.cropper-zoom { display: grid; width: min(100%, 17.5rem); font-weight: 600; }
+.panel-app .form .cropper-shape { display: flex; justify-content: center; gap: var(--s4); margin: 0; padding: 0; border: 0; }
+.cropper-preview { display: grid; gap: var(--s2); width: 100%; margin: 0; }
+.cropper-preview figcaption { font-weight: 800; }
+.cropper-preview p { margin: 0; }
+.preview-hero { display: grid; justify-items: start; gap: var(--s2); padding: var(--s4); border-radius: 6px; background: var(--store); color: var(--hero-text, var(--on-store)); font: 400 2rem/1.05 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
+/* Mesmo tamanho e moldura da logo na loja. */
+.preview-logo { width: 4.5rem; height: 4.5rem; padding: var(--s1); background: #fff; border-radius: 6px; object-fit: contain; }
+.preview-logo[data-shape="redondo"] { padding: 0; border-radius: 50%; }
+.preview-cover { display: block; width: 100%; object-fit: cover; border-radius: 6px; }
+.preview-cover.phone { aspect-ratio: 400 / 180; }
+.preview-cover.desktop { aspect-ratio: 6 / 1; }

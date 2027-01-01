@@ -11,6 +11,7 @@ import { NeighborhoodSearch } from "../components/NeighborhoodSearch";
 import { STATES } from "../lib/places";
 import { IngredientsField } from "../components/IngredientsField";
 import { ImageInput } from "../components/ImageInput";
+import { ImageCropper } from "../components/ImageCropper";
 import { cloudflareContext } from "../lib/context";
 import { readExtras, readIngredients, readSizes } from "../lib/extras";
 import { addExtras, addSizes } from "../lib/extras.server";
@@ -116,7 +117,9 @@ export async function action({ request, params, context }: Route.ActionArgs) {
         const image = await readImage(form, "imagem");
         if (!image) throw new FormError("Escolha uma imagem.");
         const path = await saveImage(db, store_id, image);
-        const saved = await db.from("stores").update(intent === "logo" ? { logo_path: path } : { cover_path: path }).eq("id", store_id).select("id");
+        // O formato viaja no próprio endereço; o estilo da loja lê dali.
+        const stored = intent === "logo" && form.get("formato") === "redondo" ? `${path}?forma=redondo` : path;
+        const saved = await db.from("stores").update(intent === "logo" ? { logo_path: stored } : { cover_path: path }).eq("id", store_id).select("id");
         if (saved.error || saved.data.length === 0) await removeImage(db, path);
         check(saved);
         return removeImage(db, store[column]);
@@ -331,7 +334,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
       {(sheet?.kind === "capa" || sheet?.kind === "logo") && (
         <Sheet title={sheet.kind === "capa" ? "Capa da loja" : "Logo da loja"} error={error} onClose={close}>
           <Form method="post" encType="multipart/form-data" className="form" preventScrollReset>
-            <ImageInput name="imagem" label={sheet.kind === "capa" ? "Capa (fundo do topo)" : "Logo da loja"} current={sheet.kind === "capa" ? cover : logo} maxSide={sheet.kind === "capa" ? 1600 : 600} required />
+            <ImageCropper key={sheet.kind} kind={sheet.kind} current={sheet.kind === "capa" ? cover : logo} storeName={store.name} />
             <button className="solid big" name="intent" value={sheet.kind}>Salvar {sheet.kind}</button>
           </Form>
           {(sheet.kind === "capa" ? cover : logo) && (

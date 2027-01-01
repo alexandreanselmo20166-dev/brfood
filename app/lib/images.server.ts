@@ -38,6 +38,7 @@ export async function saveImage(db: Db, storeId: string, image: NonNullable<Awai
 /** Limpeza do arquivo antigo. Falhar aqui só deixa sobra no armazenamento, não perde nada. */
 export async function removeImage(db: Db, path: string | null) {
   if (!path) return;
-  const { error } = await db.storage.from("imagens").remove([path]);
+  // A logo redonda guarda "?forma=redondo" depois do nome do arquivo.
+  const { error } = await db.storage.from("imagens").remove([path.replace(/\?.*$/, "")]);
   if (error) console.error("imagem:", error.message);
 }
