@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Form, Link, useRevalidator } from "react-router";
 import { PageHero } from "../components/PageHero";
+import { Receipt, type ReceiptOrder } from "../components/Receipt";
 import { formatBRL } from "../lib/demo-stores";
 import { FormError } from "../lib/forms";
 import { isPayment, PAYMENTS } from "../lib/order";
@@ -28,7 +29,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const db = context.get(dbContext);
   const { store, isMember } = await loadStore(db, context.get(userContext).id, params.slug);
   const { data: orders, error } = await db.from("orders")
-    .select("id,number,status,payment_method,total_cents,contact_name,contact_phone,delivery_address,notes,created_at,order_items(id,name,quantity,notes,order_item_options(name))")
+    .select("id,number,status,payment_method,subtotal_cents,delivery_fee_cents,total_cents,contact_name,contact_phone,delivery_address,notes,created_at,order_items(id,name,quantity,notes,order_item_options(name))")
     .eq("store_id", store.id).order("created_at", { ascending: false }).limit(50);
   if (error) throw error;
   return { slug: store.slug, name: store.name, timezone: store.timezone, isMember, orders };
@@ -38,11 +39,14 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const db = context.get(dbContext);
   await loadStore(db, context.get(userContext).id, params.slug);
   const form = await request.formData();
-  return formAction(async () => {
+  const result = await formAction(async () => {
     const to = String(form.get("para")) as Status;
     if (!Object.values(NEXT).flat().some(([status]) => status === to)) throw new FormError("Ação desconhecida.");
     check(await db.rpc("transition_order", { p_order: String(form.get("id")), p_to: to }));
   });
+  // Aceitou pelo botão "e imprimir": a tela abre a impressão deste pedido.
+  const print = form.get("para") === "aceito" && "error" in result && result.error === null;
+  return print ? { error: null, print: String(form.get("id")), at: Date.now() } : result;
 }
 
 export default function PanelOrders({ loaderData, actionData }: Route.ComponentProps) {
@@ -55,6 +59,29 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
   }, [revalidate]);
   const time = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short", timeZone: timezone });
 
+  // Largura da bobina: é de cada aparelho, por isso fica guardada nele.
+  const [paper, setPaper] = useState<"58" | "80">("80");
+  useEffect(() => { if (localStorage.getItem("bobina") === "58") setPaper("58"); }, []);
+  const choosePaper = (size: "58" | "80") => { setPaper(size); localStorage.setItem("bobina", size); };
+
+  const [job, setJob] = useState<{ id: string; at: number } | null>(null);
+  const accepted = actionData && "print" in actionData ? actionData : null;
+  if (accepted?.print && accepted.at && accepted.at > (job?.at ?? 0)) setJob({ id: accepted.print, at: accepted.at });
+  useEffect(() => { if (job) window.print(); }, [job]);
+
+  const receiptOf = (order: (typeof orders)[number]): ReceiptOrder => {
+    const delivery = order.delivery_address as { texto?: string; bairro?: string } | null;
+    return {
+      number: order.number, date: time.format(new Date(order.created_at)),
+      payment: isPayment(order.payment_method) ? PAYMENTS[order.payment_method] : order.payment_method,
+      subtotalCents: order.subtotal_cents, feeCents: order.delivery_fee_cents, totalCents: order.total_cents,
+      name: order.contact_name ?? "", phone: order.contact_phone ?? "",
+      address: delivery && [delivery.texto, delivery.bairro].filter(Boolean).join(", "), notes: order.notes,
+      items: order.order_items.map((i) => ({ id: i.id, quantity: i.quantity, name: i.name, notes: i.notes, options: i.order_item_options.map((o) => o.name) })),
+    };
+  };
+  const printing = job && orders.find((o) => o.id === job.id);
+
   return (
     <>
       <PageHero title={`Pedidos de ${name}`}>
@@ -64,6 +91,10 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
       <div className="wrap tickets">
       {actionData?.error && <p className="error toast" role="alert">{actionData.error}</p>}
       {orders.length === 0 && <p>Nenhum pedido ainda. Divulgue o link da loja para os clientes.</p>}
+      <div className="paper" role="group" aria-label="Papel da impressora">
+        <span>Papel da impressora</span>
+        {(["80", "58"] as const).map((size) => <button key={size} type="button" className="ghost" aria-pressed={paper === size} onClick={() => choosePaper(size)}>{size} mm</button>)}
+      </div>
       {orders.map((order) => {
         const delivery = order.delivery_address as { texto?: string; bairro?: string } | null;
         const address = delivery && [delivery.texto, delivery.bairro].filter(Boolean).join(", ");
@@ -87,14 +118,20 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
               <Form method="post" className="buttons" preventScrollReset>
                 <input type="hidden" name="id" value={order.id} />
                 {(NEXT[order.status] ?? []).map(([to, label], i) => (
-                  <button key={to} className={i === 0 ? "solid" : "ghost"} name="para" value={to}>{label}</button>
+                  <button key={to} className={i === 0 ? "solid" : "ghost"} name="para" value={to}>
+                    {to === "aceito" ? (order.payment_method === "pix" ? "Pix recebido: aceitar e imprimir" : "Aceitar e imprimir") : label}
+                  </button>
                 ))}
               </Form>
+            )}
+            {order.status !== "recusado" && order.status !== "cancelado" && order.status !== "recebido" && (
+              <button type="button" className="link-button" onClick={() => setJob({ id: order.id, at: Date.now() })}>Imprimir cupom</button>
             )}
           </section>
         );
       })}
       </div>
+      {printing && <Receipt store={name} order={receiptOf(printing)} paper={paper} />}
     </>
   );
 }

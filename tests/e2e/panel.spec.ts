@@ -265,8 +265,17 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await accessible(page);
   await expect(page.getByText("Rua das Acácias, nº 20. Ref.: Perto da escola, São Luiz")).toBeVisible();
   await expect(page.getByText("Sem Cebola. sem pressa")).toBeVisible();
-  await page.getByRole("button", { name: "Aceitar" }).last().click();
+  // Aceitar abre a impressão do cupom daquele pedido.
+  await page.evaluate(() => { const w = window as unknown as { prints: number }; w.prints = 0; window.print = () => { w.prints += 1; }; });
+  const prints = () => page.evaluate(() => (window as unknown as { prints: number }).prints);
+  await page.getByRole("button", { name: /aceitar e imprimir/i }).last().click();
   await expect(page.getByRole("heading", { name: /: Aceito$/ })).toBeVisible();
+  await expect.poll(prints).toBe(1);
+  const receipt = page.locator(".receipt");
+  await expect(receipt).toContainText("Marmita do dia");
+  await expect(receipt).toContainText("Não é documento fiscal");
+  await page.getByRole("button", { name: "Imprimir cupom" }).click();
+  await expect.poll(prints).toBe(2);
 
   // Cadastro de clientes da loja.
   await page.getByRole("link", { name: "Ver clientes" }).click();
