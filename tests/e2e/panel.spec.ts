@@ -271,6 +271,17 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await accessible(customer);
   await account.getByRole("button", { name: "Fechar" }).click();
 
+  // O aviso de pedido novo aparece em qualquer tela da loja.
+  await page.context().grantPermissions(["notifications"]);
+  await page.reload();
+  await page.getByRole("button", { name: "Ligar avisos de pedido" }).click();
+  await expect(page.getByRole("button", { name: "Avisos de pedido ligados" })).toHaveAttribute("aria-pressed", "true");
+  const notice = page.getByRole("alert").filter({ hasText: /novo/i });
+  await expect(notice).toBeVisible();
+  await accessible(page);
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r?.active?.scriptURL ?? ""))).toContain("/sw.js");
+  await notice.getByRole("button", { name: "Silenciar" }).click();
+  await expect(notice).toBeHidden();
   await page.getByRole("link", { name: "Ver pedidos" }).click();
   await expect(page.getByText("1x Marmita do dia (Média, Ovo frito)")).toBeVisible();
   await accessible(page);
