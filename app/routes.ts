@@ -12,6 +12,7 @@ export default [
     route("painel/:slug/clientes", "routes/panel-customers.tsx"),
     route("painel/:slug/produto/:id", "routes/panel-product.tsx"),
   ]),
+  route("privacidade", "routes/privacy.tsx"),
   route("health", "routes/health.ts"),
   route("robots.txt", "routes/robots.ts"),
 ] satisfies RouteConfig;

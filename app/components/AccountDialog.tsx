@@ -84,6 +84,7 @@ export function AccountDialog({ needsAddress, areas, account, google, slug, stor
           <fetcher.Form method="post" className="form">
             {google === "erro" && <p className="error" role="alert">Não deu para entrar com o Google. Tente de novo ou use telefone e senha.</p>}
             <a className="google" href={`/loja/${slug}/google`}>Continuar com Google</a>
+            <p>Ao entrar ou se cadastrar, seus dados são usados conforme a <a href="/privacidade">política de privacidade</a>.</p>
             <p>Cadastro só para {storeName}. Nos próximos pedidos seus dados já vêm preenchidos.</p>
             {signup && <label>Seu nome<input name="nome" required minLength={2} maxLength={80} autoComplete="name" /></label>}
             <label>Telefone com DDD<input name="telefone" type="tel" required autoComplete="tel" inputMode="tel" /></label>

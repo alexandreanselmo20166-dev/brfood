@@ -56,3 +56,10 @@ test("cabe na largura de um celular pequeno, sem rolagem lateral", async ({ page
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
 });
+
+test("a política de privacidade abre pelo início e é acessível", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Política de privacidade" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Política de privacidade" })).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
