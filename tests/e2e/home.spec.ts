@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-const TITLE = "Bom apetite começa perto de casa";
+const TITLE = "O delivery com o nome da sua loja";
 
 test("home é renderizada no servidor, em pt-BR e com cabeçalhos de segurança", async ({ page, request }) => {
   const response = await request.get("/");
@@ -16,13 +16,11 @@ test("home é renderizada no servidor, em pt-BR e com cabeçalhos de segurança"
   expect(errors).toEqual([]);
 });
 
-test("filtra por categoria e por busca, com estado vazio", async ({ page }) => {
+test("leva à loja de exemplo e ao painel", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Pizza", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 3 })).toHaveText(["Forno Exemplo"]);
-  await page.getByRole("searchbox").fill("sushi");
-  await page.getByRole("button", { name: "Buscar" }).click();
-  await expect(page.getByText("Nenhuma loja com “sushi”")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Entrar no painel" })).toHaveAttribute("href", "/entrar");
+  await page.getByRole("link", { name: "Ver loja de exemplo" }).first().click();
+  await expect(page).toHaveURL(/\/loja\/demonstracao$/);
 });
 
 test("o tema escolhido vale já na resposta do servidor", async ({ page }) => {
