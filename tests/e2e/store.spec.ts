@@ -16,11 +16,21 @@ test("cliente monta o pedido e ele continua após recarregar", async ({ page }) 
   await expect(page.getByRole("link", { name: /Ver pedido/ })).toHaveCount(0);
 });
 
+test("a loja abre clara e o botão de tema escurece", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/loja/demonstracao");
+  const shop = page.locator(".store-page");
+  await expect(shop).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await page.getByRole("button", { name: "Trocar tema" }).click();
+  await expect(shop).toHaveCSS("background-color", "rgb(20, 17, 16)");
+});
+
 for (const colorScheme of ["light", "dark"] as const) {
   test(`página da loja sem violações de acessibilidade detectáveis (${colorScheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme });
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto("/loja/demonstracao");
+    if (colorScheme === "dark") await page.getByRole("button", { name: "Trocar tema" }).click();
     const tags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
     expect((await new AxeBuilder({ page }).withTags(tags).analyze()).violations).toEqual([]);
     await page.getByRole("button", { name: "Escolher Margherita" }).click();
