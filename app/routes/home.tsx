@@ -40,12 +40,12 @@ export default function Home() {
               <h1>O delivery com o nome da sua loja</h1>
               <p>Um cardápio online com link próprio. O cliente pede, o pedido chega no seu painel e o dinheiro vai direto para você.</p>
               <p className="sign-actions">
-                <Link to="/loja/demonstracao" className="cta">Ver loja de exemplo</Link>
+                <Link to="/loja/demonstracao" className="cta">Ver demonstração</Link>
                 <Link to="/entrar" className="cta outline">Entrar no painel</Link>
                               </p>
             </div>
             <figure className="slip">
-              <figcaption>Exemplo de pedido no painel</figcaption>
+              <figcaption>Assim o pedido chega no painel</figcaption>
               <ul>
                 <li><span>1x Açaí 500 ml (com granola)</span></li>
                 <li><span>1x X-salada</span><strong>Sem cebola</strong></li>
@@ -72,9 +72,9 @@ export default function Home() {
         </section>
         <section className="closing" aria-labelledby="veja">
           <h2 id="veja">Veja como o seu cliente vai pedir</h2>
-          <p>A loja de exemplo é fictícia e não envia pedido de verdade.</p>
+          <p>Experimente à vontade: a demonstração não envia pedido de verdade.</p>
           <p className="sign-actions">
-            <Link to="/loja/demonstracao" className="cta outline">Ver loja de exemplo</Link>
+            <Link to="/loja/demonstracao" className="cta outline">Ver demonstração</Link>
             <Link to="/planos" className="cta">Conheça nossos planos</Link>
           </p>
         </section>
