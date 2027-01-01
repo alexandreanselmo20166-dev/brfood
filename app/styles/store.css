@@ -5,7 +5,7 @@
 @font-face { font-family: "Figtree"; font-weight: 600; font-display: swap; src: url("../assets/fonts/figtree-600.woff2") format("woff2"); }
 @font-face { font-family: "Figtree"; font-weight: 800; font-display: swap; src: url("../assets/fonts/figtree-800.woff2") format("woff2"); }
 
-.store-page {
+.store-page, .panel-app {
   --store: #d32a1e;
   --on-store: #fff;
   --ink: #16120f;
@@ -31,11 +31,11 @@
   font-family: var(--font-text);
   font-size: calc(1rem * var(--text-scale, 1));
 }
-[data-theme="dark"] .store-page { color-scheme: dark; }
+[data-theme="dark"] .store-page, [data-theme="dark"] .panel-app { color-scheme: dark; }
 /* cor de texto do lojista vale no tema claro; no escuro o texto segue claro */
 .store-page[data-text] { --text: light-dark(var(--text-custom), #f6f1ec); }
-.store-page h1, .store-page h2 { font-family: var(--font-display); font-weight: 400; text-transform: uppercase; letter-spacing: 0.01em; }
-.store-page h3 { font-family: var(--font-text); font-weight: 800; letter-spacing: -0.01em; }
+.store-page h1, .store-page h2, .panel-app h1, .panel-app h2 { font-family: var(--font-display); font-weight: 400; text-transform: uppercase; letter-spacing: 0.01em; }
+.store-page h3, .panel-app h3 { font-family: var(--font-text); font-weight: 800; letter-spacing: -0.01em; }
 
 /* letreiro */
 .store-hero { background: var(--store); color: var(--hero-text, var(--on-store)); }

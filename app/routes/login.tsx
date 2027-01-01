@@ -1,5 +1,4 @@
 import { data, Form, redirect, useNavigation } from "react-router";
-import { StoreArt } from "../components/StoreArt";
 import { dbContext } from "../lib/panel.server";
 import type { Route } from "./+types/login";
 
@@ -24,10 +23,11 @@ export default function Login({ actionData }: Route.ComponentProps) {
   const busy = useNavigation().state !== "idle";
   return (
     <div className="split">
-      <StoreArt seed="entrar" cols={8} rows={10} className="split-mural" />
-      <div className="split-form">
+      <header className="split-sign">
         <h1>Sua cozinha, seus pedidos</h1>
-        <p className="lede">Entre para cuidar do cardápio e acompanhar o que chegou.</p>
+        <p>Entre para cuidar do cardápio e acompanhar o que chegou.</p>
+      </header>
+      <div className="split-form">
         <Form method="post" className="form">
           <label>E-mail<input name="email" type="email" autoComplete="username" required /></label>
           <label>Senha<input name="senha" type="password" autoComplete="current-password" required /></label>
