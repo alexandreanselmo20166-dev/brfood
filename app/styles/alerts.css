@@ -1,9 +1,8 @@
 .alerts-switch { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; margin-left: auto; padding-inline: 0.75rem; border: 2px solid #ffffff59; border-radius: 6px; background: #16120f; color: #fff; font: 700 0.875rem var(--font-text, system-ui); white-space: nowrap; cursor: pointer; }
 .alerts-switch[aria-pressed="true"] { border-color: #ffd23f; color: #ffd23f; }
-.alerts { position: fixed; right: 0.75rem; left: 0.75rem; bottom: 0.75rem; z-index: 20; display: grid; justify-items: end; gap: 0.5rem; pointer-events: none; }
-/* Na gestão há uma barra de navegação embaixo. */
-.central .alerts { bottom: 5rem; }
-.alerts > * { pointer-events: auto; }
+.alerts { position: fixed; right: 0.75rem; left: 0.75rem; top: 4.25rem; z-index: 20; display: grid; justify-items: end; gap: 0.5rem; pointer-events: none; }
+/* Só o cartão recebe toques; os recados não atrapalham o que está por baixo. */
+.alerts [role="alert"] > * { pointer-events: auto; }
 .alerts-hint { margin: 0; padding: 0.25rem 0.75rem; border-radius: 6px; background: #16120f; color: #fff; font-size: 0.875rem; }
 .alerts [role="alert"] { width: min(100%, 24rem); }
 .alerts-card { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; padding: 1rem; border-radius: 8px; background: #ffd23f; color: #16120f; box-shadow: 0 8px 24px #0006; }

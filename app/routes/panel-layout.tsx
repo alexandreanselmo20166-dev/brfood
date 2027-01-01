@@ -7,6 +7,7 @@ import type { Route } from "./+types/panel-layout";
 
 export const middleware: Route.MiddlewareFunction[] = [sessionMiddleware];
 export const meta = () => [{ title: "Painel da loja" }, { name: "robots", content: "noindex" }];
+export const links = () => [{ rel: "manifest", href: "/manifest.webmanifest" }];
 
 export default function PanelLayout() {
   const login = useLocation().pathname === "/entrar";

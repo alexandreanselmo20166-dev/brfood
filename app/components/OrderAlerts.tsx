@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useRevalidator } from "react-router";
 import { formatBRL } from "../lib/demo-stores";
+import { disablePush, enablePush } from "../lib/push";
 import "../styles/alerts.css";
 
 type Waiting = { id: string; number: number; total_cents: number };
@@ -22,17 +23,12 @@ function ring(audio: AudioContext) {
   });
 }
 
-/** Notificação do aparelho. No celular ela só sai pelo service worker. */
-async function notify(order: Waiting, url: string) {
-  if (!("Notification" in window) || Notification.permission !== "granted") return;
-  const worker = await navigator.serviceWorker?.getRegistration();
-  await worker?.showNotification(`Novo pedido nº ${order.number}`, { body: formatBRL(order.total_cents), tag: order.id, data: { url }, icon: "/favicon.svg" });
-}
-
 export function OrderAlerts({ slug }: { slug: string }) {
   const [waiting, setWaiting] = useState<Waiting[]>([]);
   const [on, setOn] = useState(false);
   const [muted, setMuted] = useState(false);
+  // null: ainda não sabemos; false: este aparelho não recebe com o painel fechado.
+  const [push, setPush] = useState<boolean | null>(null);
   const [seen, setSeen] = useState<string[]>([]);
   const audio = useRef<AudioContext | null>(null);
   const known = useRef(new Set<string>());
@@ -69,12 +65,16 @@ export function OrderAlerts({ slug }: { slug: string }) {
       // O som repete a cada volta enquanto houver pedido sem resposta.
       if (audio.current?.state === "running") ring(audio.current);
       else setMuted(true);
-      fresh.forEach((o) => void notify(o, `/painel/${slug}/pedidos`).catch(() => {}));
     };
     void check();
     const timer = setInterval(() => void check(), EVERY);
     return () => { alive = false; clearInterval(timer); };
   }, [slug, revalidate]);
+
+  // Renova a inscrição a cada visita: o navegador pode trocar o endereço dela.
+  useEffect(() => {
+    if (on && "Notification" in window && Notification.permission === "granted") enablePush(slug).then(setPush, () => setPush(false));
+  }, [on, slug]);
 
   // Mantém a tela do balcão acesa enquanto os avisos estão ligados.
   useEffect(() => {
@@ -99,12 +99,14 @@ export function OrderAlerts({ slug }: { slug: string }) {
   const toggle = () => {
     localStorage.setItem("avisos", on ? "0" : "1");
     setOn(!on);
-    if (on) return;
+    if (on) {
+      setPush(null);
+      void disablePush(slug).catch(() => {});
+      return;
+    }
     audio.current ??= new AudioContext();
     void audio.current.resume().then(() => audio.current && ring(audio.current));
-    // Notificação é um extra: se o navegador não permitir, ficam o som e a faixa.
-    if ("serviceWorker" in navigator) void navigator.serviceWorker.register("/sw.js");
-    if ("Notification" in window) void Notification.requestPermission();
+    enablePush(slug).then(setPush, () => setPush(false));
   };
 
   const newest = pending[0];
@@ -118,6 +120,7 @@ export function OrderAlerts({ slug }: { slug: string }) {
         <span>{on ? "Avisos ligados" : "Ligar avisos"}</span>
       </button>
       <div className="alerts">
+        {on && push === false && <p className="alerts-hint">Neste aparelho o aviso só chega com o painel aberto. Libere as notificações do navegador.</p>}
         {on && muted && <p className="alerts-hint">Toque na tela para liberar o som.</p>}
         <div role="alert">
         {newest && (

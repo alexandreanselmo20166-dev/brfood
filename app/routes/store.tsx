@@ -54,7 +54,7 @@ export function headers({ loaderHeaders }: Route.HeadersArgs) {
 export async function action({ params, context, request }: Route.ActionArgs) {
   if (request.headers.get("Origin") !== new URL(request.url).origin) throw new Response("Origem não permitida", { status: 403 });
   if (params.slug === DEMO_STORE.slug) return { ok: false, error: "Esta é uma demonstração: o pedido não é enviado." } as OrderResult;
-  const { env } = context.get(cloudflareContext);
+  const { env, ctx } = context.get(cloudflareContext);
   const [url, key, slug] = [env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, params.slug];
   const form = await request.formData();
   const token = readToken(request, slug);
@@ -99,6 +99,8 @@ export async function action({ params, context, request }: Route.ActionArgs) {
   }
 
   const result = await placeOrder(url, key, slug, form);
+  // Avisa a loja sem atrasar a resposta ao cliente; se falhar, o pedido continua valendo.
+  if (result.ok) ctx.waitUntil(fetch(`${url}/functions/v1/avisar-pedido`, { method: "POST", signal: AbortSignal.timeout(10_000), body: JSON.stringify({ numero: result.number }) }).catch(() => null));
   if (result.ok && token) {
     const delivery = form.get("recebimento") === "entrega";
     await rpc(url, key, "customer_save", {

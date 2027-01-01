@@ -1,0 +1,1 @@
+{ "name": "Painel da loja", "short_name": "Pedidos", "start_url": "/painel", "display": "standalone", "background_color": "#16120f", "theme_color": "#16120f", "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }] }
