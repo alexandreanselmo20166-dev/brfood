@@ -77,6 +77,21 @@ export async function action({ params, context, request }: Route.ActionArgs) {
       }
       return data({ account: true, ok: result.ok, error: result.error } as AccountResult, { headers });
     }
+    case "endereco": {
+      const address = String(form.get("endereco") ?? "").trim();
+      const neighborhood = String(form.get("bairro") ?? "").trim();
+      const fail = (error: string) => data({ account: true, ok: false, error } as AccountResult);
+      if (!token) return fail("Entre na sua conta novamente.");
+      if (!neighborhood) return fail("Escolha o bairro.");
+      if (address.length < 8 || address.length > 300) return fail("Informe a rua e o número.");
+      try {
+        // A chave aleatória não corresponde a pedido nenhum: só o endereço é gravado.
+        await rpc(url, key, "customer_save", { p_slug: slug, p_token: token, p_name: "", p_address: address, p_neighborhood: neighborhood, p_key: crypto.randomUUID() });
+      } catch {
+        return fail("Não foi possível salvar. Tente de novo.");
+      }
+      return data({ account: true, ok: true } as AccountResult);
+    }
     case "sair":
       if (token) await rpc(url, key, "customer_logout", { p_token: token }).catch(() => null);
       return data({ account: true, ok: true } as AccountResult, { headers: { "Set-Cookie": sessionCookie(slug, "") } });
@@ -140,6 +155,8 @@ export default function Store({ loaderData }: Route.ComponentProps) {
   const count = (productId: string) => lines.filter((l) => l.productId === productId).reduce((n, l) => n + l.quantity, 0);
   const itemCount = lines.reduce((n, l) => n + l.quantity, 0);
   const areas = store.neighborhoods;
+  // Quem está na conta precisa ter um endereço num bairro atendido (loja só com retirada não pede).
+  const needsAddress = !!account && areas.length > 0 && (!account.address || !areas.some((n) => n.name === account.neighborhood));
   const deliveryFrom = areas.length ? Math.min(...areas.map((n) => n.cents)) : null;
 
   return (
@@ -247,7 +264,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
           <strong>{formatBRL(subtotal)}</strong>
         </a>
       )}
-      {accountOpen && <AccountDialog account={account} google={google} slug={store.slug} storeName={store.name} onClose={() => setAccountOpen(false)} />}
+      {(accountOpen || needsAddress) && <AccountDialog needsAddress={needsAddress} areas={areas.map((n) => n.name)} account={account} google={google} slug={store.slug} storeName={store.name} onClose={() => setAccountOpen(false)} />}
       {open && <ProductDialog key={open.id} product={open} category={categoryOf(open.id)} onClose={() => setOpen(null)} onAdd={(ids, removed, note) => update(addItem(items, open.id, ids, removed, note))} />}
     </div>
   );

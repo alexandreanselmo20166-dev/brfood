@@ -208,7 +208,19 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await account.getByLabel(/^Senha/).fill("segredo-123");
   await accessible(customer);
   await account.getByRole("button", { name: "Criar cadastro" }).click();
+  // Logo depois de entrar, o endereço é obrigatório.
+  await expect(account.getByRole("heading", { name: "Seu endereço de entrega" })).toBeVisible();
+  await expect(account.getByRole("button", { name: "Fechar" })).toHaveCount(0);
+  await customer.keyboard.press("Escape");
+  await expect(account).toBeVisible();
+  await account.getByLabel("Bairro").selectOption("Centro");
+  await account.getByLabel("Endereço").fill("Rua do Cadastro, 1");
+  await accessible(customer);
+  await account.getByRole("button", { name: "Salvar endereço" }).click();
+  await expect(account).toHaveCount(0);
+  await expect(customer.getByRole("button", { name: "Minha conta (Cliente)" })).toBeVisible();
   await customer.getByRole("button", { name: "Minha conta (Cliente)" }).click();
+  await expect(account).toContainText("Rua do Cadastro, 1, Centro");
   await account.getByRole("button", { name: "Sair da conta" }).click();
   await customer.getByRole("button", { name: "Entrar ou cadastrar" }).click();
   await account.getByRole("button", { name: "Já tenho cadastro" }).click();

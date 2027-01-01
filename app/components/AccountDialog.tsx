@@ -9,27 +9,56 @@ const STATUS: Record<string, string> = {
 };
 const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" });
 
-type Props = { account: Account | null; google: "erro" | "telefone" | null; slug: string; storeName: string; onClose: () => void };
+type Props = { needsAddress: boolean; areas: string[]; account: Account | null; google: "erro" | "telefone" | null; slug: string; storeName: string; onClose: () => void };
 
-export function AccountDialog({ account, google, slug, storeName, onClose }: Props) {
+export function AccountDialog({ needsAddress, areas, account, google, slug, storeName, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const fetcher = useFetcher<AccountResult>();
   const [signup, setSignup] = useState(true);
   const needsPhone = !account && google === "telefone";
+  const [editing, setEditing] = useState(false);
+  const askAddress = !!account && (needsAddress || editing);
   useEffect(() => ref.current?.showModal(), []);
+  // Salvou o endereço: volta para a conta.
+  useEffect(() => setEditing(false), [fetcher.data]);
   // Entrou, cadastrou ou saiu: a folha fecha e a página já mostra o novo estado.
   useEffect(() => {
-    if (fetcher.state === "idle" && fetcher.data?.ok) ref.current?.close();
-  }, [fetcher.state, fetcher.data]);
+    // Quem acabou de entrar sem endereço continua na folha para informar.
+    if (fetcher.state === "idle" && fetcher.data?.ok && !needsAddress) ref.current?.close();
+  }, [fetcher.state, fetcher.data, needsAddress]);
 
   return (
-    <dialog ref={ref} className="sheet" onClose={onClose} aria-labelledby="conta">
+    <dialog ref={ref} className="sheet" aria-labelledby="conta"
+      // O endereço é obrigatório: para sair sem informar, só saindo da conta.
+      onCancel={(event) => needsAddress && event.preventDefault()}
+      onClose={() => (needsAddress ? ref.current?.showModal() : onClose())}>
       <div className="sheet-body account">
-        <h2 id="conta">{account ? `Olá, ${account.name}` : needsPhone ? "Falta seu telefone" : signup ? "Criar cadastro" : "Entrar"}</h2>
-        {account ? (
+        <h2 id="conta">{askAddress ? "Seu endereço de entrega" : account ? `Olá, ${account.name}` : needsPhone ? "Falta seu telefone" : signup ? "Criar cadastro" : "Entrar"}</h2>
+        {askAddress ? (
+          <>
+            <fetcher.Form method="post" className="form">
+              <p>É para onde {storeName} leva os seus pedidos.</p>
+              <label>Bairro
+                <select name="bairro" required defaultValue={areas.includes(account.neighborhood ?? "") ? (account.neighborhood ?? "") : ""}>
+                  <option value="">Escolha o bairro</option>
+                  {areas.map((name) => <option key={name}>{name}</option>)}
+                </select>
+              </label>
+              <label>Endereço<input name="endereco" required minLength={8} maxLength={300} autoComplete="street-address" placeholder="Rua, número, complemento" defaultValue={account.address ?? ""} /></label>
+              {fetcher.data && !fetcher.data.ok && <p className="error" role="alert">{fetcher.data.error}</p>}
+              <button className="solid" name="intent" value="endereco" disabled={fetcher.state !== "idle"}>Salvar endereço</button>
+            </fetcher.Form>
+            {needsAddress && (
+              <fetcher.Form method="post" className="form">
+                <button className="ghost" name="intent" value="sair">Sair da conta</button>
+              </fetcher.Form>
+            )}
+          </>
+        ) : account ? (
           <fetcher.Form method="post" className="form">
             <p>Seus dados já vêm preenchidos nos pedidos de {storeName}.</p>
             {account.address && <p>{[account.address, account.neighborhood].filter(Boolean).join(", ")}</p>}
+            {areas.length > 0 && <button type="button" className="ghost" onClick={() => setEditing(true)}>Editar endereço</button>}
             <h3>Últimos pedidos</h3>
             {account.orders.length === 0 && <p>Os pedidos que você fizer com a conta aberta aparecem aqui.</p>}
             <ul className="past">
@@ -65,7 +94,7 @@ export function AccountDialog({ account, google, slug, storeName, onClose }: Pro
             <button type="button" className="ghost" onClick={() => setSignup(!signup)}>{signup ? "Já tenho cadastro" : "Quero me cadastrar"}</button>
           </fetcher.Form>
         )}
-        <button type="button" className="ghost close" onClick={() => ref.current?.close()}>Fechar</button>
+        {!needsAddress && <button type="button" className="ghost close" onClick={() => ref.current?.close()}>Fechar</button>}
       </div>
     </dialog>
   );

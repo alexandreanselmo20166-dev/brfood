@@ -141,3 +141,4 @@ img.mural, img.hero-mural { object-fit: cover; }
 .hero-panel .account-button { padding-inline: var(--s3); }
 .account-button span { max-width: 5.5rem; }
 .account .google { display: flex; align-items: center; justify-content: center; min-height: 3.5rem; border: 2px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font-weight: 600; text-decoration: none; }
+.account .form select { min-height: var(--touch); padding: var(--s2) var(--s4); border: 2px solid var(--line); border-radius: var(--s5) var(--s1); background: var(--surface); color: inherit; font: 400 1rem var(--font-text); }

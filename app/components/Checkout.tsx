@@ -21,6 +21,11 @@ export function Checkout({ account, store, lines, subtotal, onSent }: Props) {
   const [draft, setDraft] = useState<FormData | null>(null);
   const [sent, setSent] = useState<Sent | null>(null);
   const fee = delivery ? (areas.find((n) => n.name === area)?.cents ?? 0) : 0;
+  // Endereço salvo na conta com a página aberta: preenche sem reiniciar o formulário.
+  useEffect(() => {
+    const saved = account?.neighborhood;
+    if (saved && areas.some((n) => n.name === saved)) setArea(saved);
+  }, [account?.neighborhood]);
   const total = subtotal + fee;
   const busy = fetcher.state !== "idle";
 
@@ -75,7 +80,7 @@ export function Checkout({ account, store, lines, subtotal, onSent }: Props) {
               {areas.map((n) => <option key={n.name} value={n.name}>{n.name}, {formatBRL(n.cents)}</option>)}
             </select>
           </label>
-          <label>Endereço<input name="endereco" defaultValue={account?.address ?? ""} required minLength={8} maxLength={300} autoComplete="street-address" placeholder="Rua, número, complemento" /></label>
+          <label>Endereço<input key={account?.address ?? ""} name="endereco" defaultValue={account?.address ?? ""} required minLength={8} maxLength={300} autoComplete="street-address" placeholder="Rua, número, complemento" /></label>
         </>
       )}
       <label>Seu nome<input name="nome" defaultValue={account?.name} required minLength={2} maxLength={80} autoComplete="name" /></label>
