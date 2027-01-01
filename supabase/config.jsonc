@@ -456,6 +456,11 @@
     }
   },
 
+  // A função de cadastro é pública: quem chama ainda não tem conta.
+  "functions": {
+    "cadastro-loja": { "verify_jwt": false }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

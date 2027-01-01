@@ -14,6 +14,8 @@ export async function action({ request, context }: Route.ActionArgs) {
     email: String(form.get("email") ?? "").slice(0, 200),
     password: String(form.get("senha") ?? "").slice(0, 200),
   });
+  // Senha certa de uma loja ainda não aprovada.
+  if (error?.code === "email_not_confirmed") return data({ error: "Seu cadastro ainda aguarda aprovação. Vamos avisar pelo WhatsApp." }, { status: 401 });
   // Mesma mensagem para e-mail inexistente e senha errada.
   if (error) return data({ error: "E-mail ou senha não conferem. Tente de novo." }, { status: 401 });
   return redirect("/painel");

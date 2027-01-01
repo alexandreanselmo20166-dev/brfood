@@ -363,19 +363,35 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await customer.goto("/cadastro");
   await customer.getByLabel("Nome da loja").fill(interested);
   await customer.getByLabel("Seu nome").fill("Maria");
-  await customer.getByLabel("E-mail da sua conta Google").fill(`interessada${Date.now()}@teste.local`);
+  const interestedEmail = `interessada${Date.now()}@teste.local`;
+  await customer.getByLabel("E-mail").fill(interestedEmail);
+  await customer.getByLabel("Crie uma senha").fill("senha-da-loja-1");
+  await customer.getByLabel("Repita a senha").fill("senha-da-loja-1");
   await customer.getByLabel("WhatsApp com DDD").fill("41 99999-0000");
   await customer.getByLabel("Cidade", { exact: true }).fill("Curitiba");
   await customer.getByRole("checkbox").check();
   await accessible(customer);
   await customer.getByRole("button", { name: "Enviar cadastro" }).click();
   await expect(customer.getByRole("heading", { name: "Cadastro enviado" })).toBeVisible();
+  // Antes da aprovação, a senha certa não entra; depois, entra.
+  const signIn = async () => {
+    await customer.goto("/entrar");
+    await customer.getByLabel("E-mail").fill(interestedEmail);
+    await customer.getByLabel("Senha").fill("senha-da-loja-1");
+    await customer.getByRole("button", { name: "Entrar", exact: true }).click();
+  };
+  await signIn();
+  await expect(customer.getByRole("alert")).toContainText("aguarda aprovação");
   await page.getByRole("link", { name: "Cadastros", exact: true }).click();
-  await expect(page.getByText(interested)).toBeVisible();
+  await expect(page.getByText(interested).first()).toBeVisible();
   page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "Aprovar" }).click();
   await expect(page.getByRole("link", { name: "Avisar no WhatsApp" })).toBeVisible();
   await accessible(page);
+  await signIn();
+  await expect(customer).toHaveURL(/\/painel$/);
+  await customer.getByRole("button", { name: "Sair" }).click();
+  await expect(customer).toHaveURL(/\/entrar$/);
   // Quem não entrou não chega à Central.
   expect((await customer.request.get("/central")).url()).toContain("/entrar");
 
