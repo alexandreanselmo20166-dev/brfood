@@ -2,7 +2,8 @@ import { readAddress } from "./address";
 import { digits, isPayment } from "./order";
 import type { CartItem } from "./cart";
 
-export type OrderResult = { ok: true; number: number; totalCents: number } | { ok: false; error: string };
+export type Pix = { code: string; qr: string | null; chave: string };
+export type OrderResult = { ok: true; number: number; totalCents: number; pix?: Pix } | { ok: false; error: string };
 
 /** Repassa o formulário à função do banco, que valida e recalcula tudo. */
 export async function placeOrder(url: string, key: string, slug: string, form: FormData, fetcher: typeof fetch = fetch): Promise<OrderResult> {

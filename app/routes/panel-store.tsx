@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Form, Link } from "react-router";
+import { redirect, Form, Link } from "react-router";
 import { StyleForm, type Style } from "../components/StyleForm";
 import { Money } from "../components/Money";
 import { Sheet } from "../components/Sheet";
@@ -22,6 +22,8 @@ import { FormError, integer, money, moneyInput, text } from "../lib/forms";
 import { check, dbContext, formAction, loadStore, requireUserMiddleware, userContext } from "../lib/panel.server";
 import { textOn } from "../lib/theme";
 import { toFont } from "../lib/fonts";
+import { payments } from "../lib/pix.server";
+import { PixSetup } from "../components/PixSetup";
 import type { Route } from "./+types/panel-store";
 
 export const middleware: Route.MiddlewareFunction[] = [requireUserMiddleware];
@@ -48,6 +50,13 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const store_id = store.id;
   const id = String(form.get("id") ?? "");
 
+  if (intent === "conectar-mp" || intent === "desconectar-mp") {
+    const { env } = context.get(cloudflareContext);
+    const { data: auth } = await db.auth.getSession();
+    const reply = await payments<{ url?: string }>(env.SUPABASE_URL, { acao: intent === "conectar-mp" ? "conectar" : "desconectar", slug: params.slug }, auth.session?.access_token);
+    if (reply.url) throw redirect(reply.url);
+    return { error: reply.error ?? null };
+  }
   return formAction(async () => {
     switch (intent) {
       case "estilo": {
@@ -222,6 +231,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
       <div className="wrap editor-body">
         {error && !sheet && <p className="error toast" role="alert">{error}</p>}
         {!isMember && <p>Só a equipe da loja altera os dados e o cardápio.</p>}
+        {isMember && <PixSetup connected={store.pix_auto} />}
 
         {isMember && pending.length > 0 && (
           <section aria-label="Falta pouco">

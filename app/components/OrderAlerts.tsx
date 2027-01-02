@@ -71,6 +71,15 @@ export function OrderAlerts({ slug }: { slug: string }) {
     return () => { alive = false; clearInterval(timer); };
   }, [slug, revalidate]);
 
+  // O recado some sozinho, para não cobrir a tela.
+  const [hint, setHint] = useState(false);
+  useEffect(() => {
+    if (push !== false) return setHint(false);
+    setHint(true);
+    const timer = setTimeout(() => setHint(false), 8000);
+    return () => clearTimeout(timer);
+  }, [push]);
+
   // Renova a inscrição a cada visita: o navegador pode trocar o endereço dela.
   useEffect(() => {
     if (on && "Notification" in window && Notification.permission === "granted") enablePush(slug).then(setPush, () => setPush(false));
@@ -120,7 +129,7 @@ export function OrderAlerts({ slug }: { slug: string }) {
         <span>{on ? "Avisos ligados" : "Ligar avisos"}</span>
       </button>
       <div className="alerts">
-        {on && push === false && <p className="alerts-hint">Neste aparelho o aviso só chega com o painel aberto. Libere as notificações do navegador.</p>}
+        {on && hint && <p className="alerts-hint">Neste aparelho o aviso só chega com o painel aberto. Libere as notificações do navegador.</p>}
         {on && muted && <p className="alerts-hint">Toque na tela para liberar o som.</p>}
         <div role="alert">
         {newest && (

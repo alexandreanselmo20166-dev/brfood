@@ -8,6 +8,8 @@ import { isPayment, PAYMENTS } from "../lib/order";
 import { check, dbContext, formAction, loadStore, requireUserMiddleware, userContext } from "../lib/panel.server";
 import { DEFAULT_PRINTER, escpos, loadPrinter, type ReceiptOrder } from "../lib/printer";
 import { send } from "../lib/printer-device";
+import { cloudflareContext } from "../lib/context";
+import { payments } from "../lib/pix.server";
 import type { Database } from "../types/database";
 import type { Route } from "./+types/panel-orders";
 
@@ -15,7 +17,7 @@ export const middleware: Route.MiddlewareFunction[] = [requireUserMiddleware];
 
 type Status = Database["public"]["Enums"]["order_status"];
 const LABEL: Partial<Record<Status, string>> = {
-  recebido: "Novo", aceito: "Aceito", em_preparo: "Em preparo", pronto: "Pronto",
+  aguardando_pagamento: "Aguardando Pix", recebido: "Novo", aceito: "Aceito", em_preparo: "Em preparo", pronto: "Pronto",
   saiu_para_entrega: "Saiu para entrega", entregue: "Entregue", recusado: "Recusado", cancelado: "Cancelado",
 };
 // Botões de cada etapa; o banco confere se a mudança é permitida.
@@ -31,7 +33,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const db = context.get(dbContext);
   const { store, isMember } = await loadStore(db, context.get(userContext).id, params.slug);
   const { data: orders, error } = await db.from("orders")
-    .select("id,number,status,payment_method,subtotal_cents,delivery_fee_cents,total_cents,contact_name,contact_phone,delivery_address,notes,created_at,order_items(id,name,quantity,notes,order_item_options(name))")
+    .select("id,number,status,payment_method,subtotal_cents,delivery_fee_cents,total_cents,contact_name,contact_phone,delivery_address,notes,created_at,paid_at,refunded_at,order_items(id,name,quantity,notes,order_item_options(name))")
     .eq("store_id", store.id).order("created_at", { ascending: false }).limit(50);
   if (error) throw error;
   return { slug: store.slug, name: store.name, timezone: store.timezone, isMember, orders };
@@ -39,12 +41,22 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 
 export async function action({ request, params, context }: Route.ActionArgs) {
   const db = context.get(dbContext);
+  const { env } = context.get(cloudflareContext);
   await loadStore(db, context.get(userContext).id, params.slug);
   const form = await request.formData();
   const result = await formAction(async () => {
     const to = String(form.get("para")) as Status;
     if (!Object.values(NEXT).flat().some(([status]) => status === to)) throw new FormError("Ação desconhecida.");
-    check(await db.rpc("transition_order", { p_order: String(form.get("id")), p_to: to }));
+    const order = String(form.get("id"));
+    check(await db.rpc("transition_order", { p_order: order, p_to: to }));
+    // Pedido pago que a loja recusa ou cancela: devolve o dinheiro.
+    if (to === "recusado" || to === "cancelado") {
+      const { data: row } = await db.from("orders").select("number,paid_at").eq("id", order).maybeSingle();
+      if (row?.paid_at) {
+        const refund = await payments<{ refunded?: boolean }>(env.SUPABASE_URL, { acao: "estornar", numero: row.number });
+        if (!refund.refunded) throw new FormError("O pedido foi cancelado, mas o estorno falhou. Devolva o valor pelo Mercado Pago.");
+      }
+    }
   });
   // Aceitou pelo botão "e imprimir": a tela abre a impressão deste pedido.
   const print = form.get("para") === "aceito" && "error" in result && result.error === null;
@@ -119,6 +131,7 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
               ))}
             </ul>
             <p><strong>{formatBRL(order.total_cents)}</strong>, {isPayment(order.payment_method) ? PAYMENTS[order.payment_method] : order.payment_method}</p>
+            {order.paid_at && <p><strong>{order.refunded_at ? "Pix devolvido ao cliente" : "Pago pelo Pix automático"}</strong></p>}
             <p>{order.contact_name}, {order.contact_phone}</p>
             <p>{address ?? "Vai retirar na loja"}</p>
             {order.notes && <p>Obs.: {order.notes}</p>}
@@ -127,7 +140,7 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
                 <input type="hidden" name="id" value={order.id} />
                 {(NEXT[order.status] ?? []).map(([to, label], i) => (
                   <button key={to} className={i === 0 ? "solid" : "ghost"} name="para" value={to}>
-                    {to === "aceito" ? (order.payment_method === "pix" ? "Pix recebido: aceitar e imprimir" : "Aceitar e imprimir") : label}
+                    {to === "aceito" ? (order.payment_method === "pix" && !order.paid_at ? "Pix recebido: aceitar e imprimir" : "Aceitar e imprimir") : label}
                   </button>
                 ))}
               </Form>

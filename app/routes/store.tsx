@@ -15,6 +15,7 @@ import { contrast } from "../lib/color";
 import { DEMO_STORE } from "../lib/demo-menu";
 import { formatBRL } from "../lib/demo-stores";
 import { fetchStore, type Product, type StoreView } from "../lib/store";
+import { payments } from "../lib/pix.server";
 import { placeOrder, type OrderResult } from "../lib/place-order.server";
 import { textOn } from "../lib/theme";
 import "../styles/store.css";
@@ -107,6 +108,13 @@ export async function action({ params, context, request }: Route.ActionArgs) {
       p_slug: slug, p_token: token, p_name: String(form.get("nome") ?? ""),
       p_address: delivery ? (readAddress(form) ?? "") : "", p_neighborhood: delivery ? String(form.get("bairro") ?? "") : "", p_key: String(form.get("chave") ?? ""),
     }).catch(() => null); // o pedido já foi feito; o endereço salvo é só conveniência
+  }
+  // Loja com Pix automático: gera a cobrança na conta dela.
+  if (result.ok && form.get("pagamento") === "pix") {
+    const chave = String(form.get("chave") ?? "");
+    const charge = await payments<{ auto?: boolean; code?: string; qr?: string | null }>(url, { acao: "cobrar", numero: result.number, chave, email: String(form.get("email") ?? "") });
+    if (charge.code) return { ...result, pix: { code: charge.code, qr: charge.qr ?? null, chave } } satisfies OrderResult;
+    if (charge.error) return { ok: false, error: `${charge.error} Ou escolha outra forma de pagamento.` } as OrderResult;
   }
   return result;
 }
