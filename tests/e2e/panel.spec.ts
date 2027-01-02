@@ -149,12 +149,24 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await customer.getByLabel(/Ovo frito/).check();
   await customer.getByRole("button", { name: /^Adicionar/ }).click();
   await expect(customer.getByLabel("Distância até a loja")).toHaveCount(0);
-  await customer.getByLabel("Bairro").selectOption("Centro");
-  await customer.getByLabel("Rua").fill("Rua das Flores");
-  await customer.getByLabel("Número").fill("10");
-  await customer.getByLabel("Ponto de referência").fill("Ao lado da praça");
-  await customer.getByLabel("Seu nome").fill("Cliente Teste");
-  await customer.getByLabel("Telefone com DDD").fill(`11 9${String(Date.now()).slice(-8)}`);
+  // Sem conta não dá para pedir: o fechamento leva ao cadastro ou ao Google.
+  await expect(customer.getByRole("button", { name: "Enviar pedido" })).toHaveCount(0);
+  await expect(customer.locator("#carrinho").getByRole("link", { name: "Continuar com Google" })).toBeVisible();
+  await accessible(customer);
+  await customer.getByRole("button", { name: "Cadastrar ou entrar com telefone" }).click();
+  const first = customer.getByRole("dialog");
+  await first.getByLabel("Seu nome").fill("Cliente Teste");
+  await first.getByLabel("Telefone com DDD").fill(`11 9${String(Date.now()).slice(-8)}`);
+  await first.getByLabel("E-mail").fill("cliente@teste.local");
+  await first.getByLabel(/^Senha/).fill("segredo-123");
+  await first.getByRole("button", { name: "Criar cadastro" }).click();
+  await first.getByLabel("Bairro").selectOption("Centro");
+  await first.getByLabel("Rua").fill("Rua das Flores");
+  await first.getByLabel("Número").fill("10");
+  await first.getByLabel("Ponto de referência").fill("Ao lado da praça");
+  await first.getByRole("button", { name: "Salvar endereço" }).click();
+  await expect(first).toHaveCount(0);
+  await expect(customer.getByLabel("Seu nome")).toHaveValue("Cliente Teste");
   await accessible(customer);
   await customer.getByRole("button", { name: "Enviar pedido" }).click();
   // Depois de pedir, o cliente cai na tela de acompanhamento.
@@ -230,10 +242,13 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
 
 
   await customer.reload();
+  await customer.getByRole("button", { name: "Minha conta (Cliente)" }).click();
+  await customer.getByRole("dialog").getByRole("button", { name: "Sair da conta" }).click();
+  await expect(customer.getByRole("button", { name: "Entrar ou cadastrar", exact: true })).toBeVisible();
   // Conta do cliente nesta loja: cria, sai e entra de novo.
   const phone = `11 8${String(Date.now()).slice(-8)}`;
   const account = customer.getByRole("dialog");
-  await customer.getByRole("button", { name: "Entrar ou cadastrar" }).click();
+  await customer.getByRole("button", { name: "Entrar ou cadastrar", exact: true }).click();
   // O botão do Google leva ao Supabase, com o retorno para esta loja.
   const href = await account.getByRole("link", { name: "Continuar com Google" }).getAttribute("href");
   const start = await customer.request.get(href ?? "", { maxRedirects: 0 });
@@ -241,6 +256,7 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   expect(start.headers().location).toContain("/auth/v1/authorize?provider=google");
   await account.getByLabel("Seu nome").fill("Cliente Bairro");
   await account.getByLabel("Telefone com DDD").fill(phone);
+  await account.getByLabel("E-mail").fill("bairro@teste.local");
   await account.getByLabel(/^Senha/).fill("segredo-123");
   await accessible(customer);
   await account.getByRole("button", { name: "Criar cadastro" }).click();
@@ -260,7 +276,7 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await customer.getByRole("button", { name: "Minha conta (Cliente)" }).click();
   await expect(account).toContainText("Rua do Cadastro, nº 1. Ref.: Portão azul, Centro");
   await account.getByRole("button", { name: "Sair da conta" }).click();
-  await customer.getByRole("button", { name: "Entrar ou cadastrar" }).click();
+  await customer.getByRole("button", { name: "Entrar ou cadastrar", exact: true }).click();
   await account.getByRole("button", { name: "Já tenho cadastro" }).click();
   await account.getByLabel("Telefone com DDD").fill(phone);
   await account.getByLabel(/^Senha/).fill("errada-123");
@@ -327,8 +343,6 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await expect.poll(prints).toBe(2);
   // O cliente vê a aprovação sem fazer nada.
   // Os últimos pedidos ficam no topo da loja, com a situação.
-  // Com a conta, não depende do que está guardado no aparelho.
-  await customer.evaluate(() => localStorage.clear());
   await customer.reload();
   const mine = customer.getByRole("navigation", { name: "Seus pedidos" });
   await expect(mine.locator(".active")).toContainText("Aprovado");

@@ -1,0 +1,12 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+select * from no_plan();
+insert into public.stores (id, name, slug, status) values ('00000000-0000-0000-0000-0000000000a7','Email','loja-email','approved');
+set local role anon;
+create temp table t as select public.customer_signup('loja-email','11988887777','Maria','segredo-123')->>'token' as token;
+select is((select public.customer_email('loja-email', token) from t), '', 'conta nova ainda sem e-mail');
+select is((select public.customer_email('loja-email', token, 'Maria@Exemplo.com') from t), 'maria@exemplo.com', 'guarda o e-mail');
+select is((select public.customer_email('loja-email', token, 'torto') from t), 'maria@exemplo.com', 'e-mail inválido não apaga o bom');
+select is(public.customer_email('loja-email', repeat('0', 64)), null, 'sem sessão não há conta');
+select * from finish();
+rollback;
