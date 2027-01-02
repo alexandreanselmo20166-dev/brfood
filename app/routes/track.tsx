@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
 import { Link, useLocation, useRevalidator, type LinksFunction } from "react-router";
+import { OrderNotify } from "../components/OrderNotify";
 import { PixPayment } from "../components/PixPayment";
 import { cloudflareContext } from "../lib/context";
 import { formatBRL } from "../lib/demo-stores";
@@ -16,7 +17,7 @@ export const meta: Route.MetaFunction = () => [{ title: "Acompanhar pedido" }, {
 
 type Tracked = {
   number: number; status: string; delivery: boolean; total_cents: number; payment_method: string; created_at: string;
-  paid: boolean; refunded: boolean; pix_code: string | null; pix_key: string | null;
+  paid: boolean; refunded: boolean; pix_code: string | null; pix_key: string | null; reason: string | null;
   store: { name: string; color: string | null; font: string | null; phone: string | null };
   events: { status: string; at: string }[];
   items: { quantity: number; name: string; notes: string | null; options: string[] }[];
@@ -89,6 +90,8 @@ export default function Track({ loaderData }: Route.ComponentProps) {
       </header>
 
       <div className="track-body">
+        {stopped && order.reason && <p className="reason"><span>Motivo</span> <strong>{order.reason}</strong></p>}
+        {!final && !expired && <OrderNotify slug={slug} chave={chave} />}
         {stopped && (
           <p className="track-note">
             {expired ? "Faça o pedido de novo para gerar outro código." : order.refunded ? "O valor pago foi devolvido pelo Mercado Pago." : "Fale com a loja se tiver alguma dúvida."}

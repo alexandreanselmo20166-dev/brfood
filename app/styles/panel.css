@@ -262,3 +262,12 @@ button.pill:active { transform: scale(0.96); }
 .comanda-actions .advance { flex: 1; border: 0; background: light-dark(#16120f, #ffd23f); color: light-dark(#fff, #16120f); }
 .comanda-actions .refuse { border: 2px solid var(--line); background: none; color: inherit; }
 .comanda .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.stop summary { display: flex; align-items: center; justify-content: center; min-height: var(--touch); border: 2px solid var(--line); border-radius: 6px; font-weight: 800; cursor: pointer; list-style: none; }
+.stop form { display: grid; gap: var(--s3); padding-top: var(--s3); }
+.stop fieldset { display: grid; margin: 0; padding: 0; border: 0; }
+.stop legend { margin-bottom: var(--s2); font-weight: 800; }
+.stop label { display: flex; align-items: center; gap: var(--s3); min-height: var(--touch); }
+.stop input[type="radio"] { flex: none; width: 1.25rem; height: 1.25rem; accent-color: #b9231a; }
+.stop .other { display: grid; gap: var(--s1); }
+.stop .other input { min-height: var(--touch); padding-inline: var(--s3); border: 2px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }
+.stop .confirm { min-height: 3.25rem; border: 0; border-radius: 6px; background: #b9231a; color: #fff; font: 800 1rem var(--font-text); cursor: pointer; }

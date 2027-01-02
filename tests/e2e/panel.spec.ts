@@ -319,18 +319,28 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   const prints = () => page.evaluate(() => (window as unknown as { prints: number }).prints);
   await page.getByRole("button", { name: /aceitar e imprimir/i }).first().click();
   await expect(page.locator(".comanda header").getByText("Aceito")).toBeVisible();
-  // O cliente vê a aprovação sem fazer nada.
-  await customer.getByRole("link", { name: /Acompanhar o pedido nº/ }).click();
-  await expect(customer.getByRole("heading", { name: "A loja aprovou o seu pedido" })).toBeVisible();
-  await expect(customer.locator('[aria-current="step"]')).toContainText("Aprovado");
-  await accessible(customer);
-  await customer.getByRole("link", { name: "Voltar ao cardápio" }).click();
   await expect.poll(prints).toBe(1);
   const receipt = page.locator(".receipt");
   await expect(receipt).toContainText("Marmita do dia");
   await expect(receipt).toContainText("Não é documento fiscal");
   await page.getByRole("button", { name: "Imprimir cupom" }).click();
   await expect.poll(prints).toBe(2);
+  // O cliente vê a aprovação sem fazer nada.
+  await customer.getByRole("link", { name: /Acompanhar o pedido nº/ }).click();
+  await expect(customer.getByRole("heading", { name: "A loja aprovou o seu pedido" })).toBeVisible();
+  await expect(customer.locator('[aria-current="step"]')).toContainText("Aprovado");
+  await accessible(customer);
+  // Cancelar exige um motivo, que o cliente vê na hora.
+  const accepted = page.getByRole("region", { name: "Pedido 2" });
+  await accepted.getByText("Cancelar pedido").click();
+  await accepted.getByLabel("Um item do pedido está em falta").check();
+  await accessible(page);
+  await accepted.getByRole("button", { name: "Confirmar: cancelar" }).click();
+  await expect(page.getByRole("region", { name: "Pedido 2" })).toContainText("Motivo: Um item do pedido está em falta");
+  await expect(customer.getByRole("heading", { name: "Pedido cancelado" })).toBeVisible({ timeout: 15_000 });
+  await expect(customer.getByText("Um item do pedido está em falta")).toBeVisible();
+  await accessible(customer);
+  await customer.getByRole("link", { name: "Voltar ao cardápio" }).click();
 
   // Impressora USB direta, com um aparelho simulado no navegador.
   await page.getByRole("link", { name: "Configurar impressora" }).click();

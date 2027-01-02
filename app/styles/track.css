@@ -36,3 +36,6 @@
 @keyframes pulse { from { box-shadow: 0 0 0 0 color-mix(in oklab, var(--tag), transparent 20%); } to { box-shadow: 0 0 0 14px transparent; } }
 @keyframes blink { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .live::before, .steps li[data-state="now"] .dot { animation: none; } }
+.reason { display: grid; gap: var(--s1); margin: 0; padding: var(--s4); border: 3px solid #b9231a; border-radius: 8px; text-align: center; }
+.reason span { font-size: 0.875rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; }
+.reason strong { font-size: 1.25rem; }

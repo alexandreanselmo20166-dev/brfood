@@ -21,3 +21,15 @@ export function stepsFor(delivery: boolean): Step[] {
 }
 export const isStopped = (status: string) => status === "recusado" || status === "cancelado" || status === "expirado";
 export const isFinal = (status: string) => status === "entregue" || isStopped(status);
+
+/** Motivos que a loja escolhe ao recusar ou cancelar; o cliente lê o mesmo texto. */
+export const CANCEL_REASONS = [
+  "Um item do pedido está em falta",
+  "A loja está fechando",
+  "Muitos pedidos no momento",
+  "Não entregamos nesse endereço",
+  "Não conseguimos falar com você",
+  "Pagamento não confirmado",
+  "Você pediu o cancelamento",
+];
+export const OTHER_REASON = "Outro motivo";

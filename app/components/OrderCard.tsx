@@ -1,6 +1,6 @@
 import { Form } from "react-router";
 import type { ReactNode } from "react";
-import { stepsFor, isStopped } from "../lib/order-status";
+import { CANCEL_REASONS, OTHER_REASON, stepsFor, isStopped } from "../lib/order-status";
 
 type Props = {
   number: number; status: string; label: string; time: string; delivery: boolean; id: string;
@@ -24,12 +24,28 @@ export function OrderCard({ number, status, label, time, delivery, id, actions, 
       )}
       <div className="comanda-body">
         {children}
-        {actions.length > 0 && (
+        {actions.filter(([to]) => !isStopped(to)).length > 0 && (
           <Form method="post" className="comanda-actions" preventScrollReset>
             <input type="hidden" name="id" value={id} />
-            {actions.map(([to, text], i) => <button key={to} className={i === 0 ? "advance" : "refuse"} name="para" value={to}>{text}</button>)}
+            {actions.filter(([to]) => !isStopped(to)).map(([to, text]) => <button key={to} className="advance" name="para" value={to}>{text}</button>)}
           </Form>
         )}
+        {actions.filter(([to]) => isStopped(to)).map(([to, text]) => (
+          <details key={to} className="stop">
+            <summary>{text} pedido</summary>
+            <Form method="post" preventScrollReset>
+              <input type="hidden" name="id" value={id} />
+              <fieldset>
+                <legend>Por quê? O cliente vai ver.</legend>
+                {[...CANCEL_REASONS, OTHER_REASON].map((reason) => (
+                  <label key={reason}><input type="radio" name="motivo" value={reason} required /> {reason}</label>
+                ))}
+                <label className="other">Se for outro, escreva<input name="outro" maxLength={200} /></label>
+              </fieldset>
+              <button className="confirm" name="para" value={to}>Confirmar: {text.toLowerCase()}</button>
+            </Form>
+          </details>
+        ))}
         {onPrint && <button type="button" className="link-button" onClick={onPrint}>Imprimir cupom</button>}
       </div>
     </section>

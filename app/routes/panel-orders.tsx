@@ -5,6 +5,7 @@ import { PageHero } from "../components/PageHero";
 import { Receipt } from "../components/Receipt";
 import { formatBRL } from "../lib/demo-stores";
 import { FormError } from "../lib/forms";
+import { CANCEL_REASONS, OTHER_REASON } from "../lib/order-status";
 import { isPayment, PAYMENTS } from "../lib/order";
 import { check, dbContext, formAction, loadStore, requireUserMiddleware, userContext } from "../lib/panel.server";
 import { DEFAULT_PRINTER, escpos, loadPrinter, type ReceiptOrder } from "../lib/printer";
@@ -34,7 +35,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const db = context.get(dbContext);
   const { store, isMember } = await loadStore(db, context.get(userContext).id, params.slug);
   const { data: orders, error } = await db.from("orders")
-    .select("id,number,status,payment_method,subtotal_cents,delivery_fee_cents,total_cents,contact_name,contact_phone,delivery_address,notes,created_at,paid_at,refunded_at,order_items(id,name,quantity,notes,order_item_options(name))")
+    .select("id,number,status,payment_method,subtotal_cents,delivery_fee_cents,total_cents,contact_name,contact_phone,delivery_address,notes,created_at,paid_at,refunded_at,order_items(id,name,quantity,notes,order_item_options(name)),order_events(reason)")
     .eq("store_id", store.id).order("created_at", { ascending: false }).limit(50);
   if (error) throw error;
   return { slug: store.slug, name: store.name, timezone: store.timezone, isMember, orders };
@@ -49,12 +50,22 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     const to = String(form.get("para")) as Status;
     if (!Object.values(NEXT).flat().some(([status]) => status === to)) throw new FormError("Ação desconhecida.");
     const order = String(form.get("id"));
-    check(await db.rpc("transition_order", { p_order: order, p_to: to }));
+    const stopping = to === "recusado" || to === "cancelado";
+    let reason = stopping ? String(form.get("motivo") ?? "") : "";
+    if (reason === OTHER_REASON) reason = String(form.get("outro") ?? "").trim().slice(0, 200);
+    else if (reason && !CANCEL_REASONS.includes(reason)) reason = "";
+    if (stopping && !reason) throw new FormError("Escolha o motivo para o cliente saber o que aconteceu.");
+    check(await db.rpc("transition_order", { p_order: order, p_to: to, ...(reason && { p_reason: reason }) }));
+    // Avisa o cliente que ligou as notificações; se falhar, o pedido segue normal.
+    const { data: changed } = await db.from("orders").select("number,paid_at").eq("id", order).maybeSingle();
+    if (changed) {
+      context.get(cloudflareContext).ctx.waitUntil(fetch(`${env.SUPABASE_URL}/functions/v1/avisar-pedido`,
+        { method: "POST", body: JSON.stringify({ cliente: changed.number }) }).catch(() => null));
+    }
     // Pedido pago que a loja recusa ou cancela: devolve o dinheiro.
-    if (to === "recusado" || to === "cancelado") {
-      const { data: row } = await db.from("orders").select("number,paid_at").eq("id", order).maybeSingle();
-      if (row?.paid_at) {
-        const refund = await payments<{ refunded?: boolean }>(env.SUPABASE_URL, { acao: "estornar", numero: row.number });
+    if (stopping) {
+      if (changed?.paid_at) {
+        const refund = await payments<{ refunded?: boolean }>(env.SUPABASE_URL, { acao: "estornar", numero: changed.number });
         if (!refund.refunded) throw new FormError("O pedido foi cancelado, mas o estorno falhou. Devolva o valor pelo Mercado Pago.");
       }
     }
@@ -135,6 +146,16 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
         </div>
         <p><strong>{delivery ? "🛵 Entregar" : "🛍️ Vai retirar na loja"}</strong>{address && <><br />{address}</>}</p>
         <p>{order.contact_name}, <a href={`tel:${order.contact_phone}`}>{order.contact_phone}</a></p>
+        {(order.status === "recusado" || order.status === "cancelado") && (() => {
+          const reason = order.order_events.find((e) => e.reason)?.reason;
+          const text = `Olá, ${order.contact_name}. O seu pedido nº ${order.number} foi cancelado.${reason ? ` Motivo: ${reason}.` : ""}`;
+          return (
+            <>
+              {reason && <p><strong>Motivo: {reason}</strong></p>}
+              <a className="pill" href={`https://wa.me/55${(order.contact_phone ?? "").replace(/\D/g, "")}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Avisar o cliente pelo WhatsApp</a>
+            </>
+          );
+        })()}
       </OrderCard>
     );
   };

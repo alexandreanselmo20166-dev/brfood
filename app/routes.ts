@@ -3,6 +3,7 @@ import { index, layout, route, type RouteConfig } from "@react-router/dev/routes
 export default [
   index("routes/home.tsx"),
   route("loja/:slug", "routes/store.tsx"),
+  route("aviso-pedido", "routes/order-notice.ts"),
   route("loja/:slug/pix", "routes/store-pix.ts"),
   route("loja/:slug/pedido/:chave", "routes/track.tsx"),
   route("loja/:slug/google", "routes/store-google.ts"),
