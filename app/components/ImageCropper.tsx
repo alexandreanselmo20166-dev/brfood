@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fitZoom, placeImage } from "../lib/crop";
 
-const FRAMES = { logo: { width: 600, height: 600 }, capa: { width: 1600, height: 667 } };
+const FRAMES = { logo: { width: 600, height: 600 }, capa: { width: 1600, height: 1000 } };
 const LABEL = { logo: "Logo da loja", capa: "Capa (fundo do topo)" };
 type Shape = "quadrado" | "redondo";
 
@@ -133,10 +133,10 @@ export function ImageCropper({ kind, current, storeName }: { kind: keyof typeof 
             </div>
           ) : (
             <>
-              <p className="note">No celular</p>
-              <img className="preview-cover phone" src={shown} alt="Prévia no celular" />
-              <p className="note">No computador (aparece só a faixa do meio)</p>
-              <img className="preview-cover desktop" src={shown} alt="Prévia no computador" />
+              <p className="note">No celular (aparece o meio da imagem)</p>
+              <div className="preview-cover phone"><img src={shown} alt="Prévia no celular" /><strong>{storeName}</strong></div>
+              <p className="note">No computador (aparece a faixa do meio)</p>
+              <div className="preview-cover desktop"><img src={shown} alt="Prévia no computador" /><strong>{storeName}</strong></div>
             </>
           )}
         </figure>

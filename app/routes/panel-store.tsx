@@ -21,6 +21,7 @@ import { formatBRL } from "../lib/demo-stores";
 import { FormError, integer, money, moneyInput, text } from "../lib/forms";
 import { check, dbContext, formAction, loadStore, requireUserMiddleware, userContext } from "../lib/panel.server";
 import { textOn } from "../lib/theme";
+import { toFont } from "../lib/fonts";
 import type { Route } from "./+types/panel-store";
 
 export const middleware: Route.MiddlewareFunction[] = [requireUserMiddleware];
@@ -56,7 +57,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
           return value || null;
         };
         return check(await db.from("stores").update({
-          theme_color: hex("cor"), hero_text_color: hex("cor_topo"), text_color: hex("cor_texto"),
+          font: toFont(form.get("letra")), theme_color: hex("cor"), hero_text_color: hex("cor_topo"), text_color: hex("cor_texto"),
           title_scale: integer(form, "titulo", "Tamanho dos títulos", 80, 130),
           text_scale: integer(form, "texto", "Tamanho dos textos", 90, 130),
         }).eq("id", store_id).select("id"));
@@ -162,7 +163,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
   const cover = imageUrl(base, store.cover_path);
   const saved: Style = {
     color: store.theme_color ?? "#d32a1e", heroText: store.hero_text_color, textColor: store.text_color,
-    titleScale: store.title_scale, textScale: store.text_scale,
+    titleScale: store.title_scale, textScale: store.text_scale, font: toFont(store.font),
   };
   const [sheet, setSheet] = useSheet<Open>(actionData);
   const [draft, setDraft] = useState<Style>(saved);
@@ -186,13 +187,13 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
   const error = actionData?.error;
 
   return (
-    <div className="editor-page" data-text={style.textColor ? "" : undefined} style={{
+    <div className="editor-page" data-font={style.font} data-text={style.textColor ? "" : undefined} style={{
       "--store": style.color, "--on-store": textOn(style.color),
       ...(style.heroText && { "--hero-text": style.heroText }),
       ...(style.textColor && { "--text-custom": style.textColor }),
       "--title-scale": style.titleScale / 100, "--text-scale": style.textScale / 100,
     } as React.CSSProperties}>
-      <header className="store-hero canvas">
+      <header className={cover ? "store-hero canvas with-cover" : "store-hero canvas"}>
         <div className="canvas-art">
           {cover ? <img className="mural" src={cover} alt="Capa atual" /> : <div className="no-cover">{isMember ? "Sua loja ainda não tem foto de capa" : null}</div>}
           {isMember && <button type="button" className="pill on-art" onClick={() => setSheet({ kind: "capa" })}>Trocar capa</button>}

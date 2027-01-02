@@ -1,5 +1,6 @@
 /* Página da loja, direção "Balcão": letreiro de lanchonete, faixas retas e preço em destaque.
    A cor escolhida pelo lojista é a tinta do letreiro. */
+@import "./fonts.css";
 @font-face { font-family: "Anton"; font-weight: 400; font-display: swap; src: url("../assets/fonts/anton-400.woff2") format("woff2"); }
 @font-face { font-family: "Figtree"; font-weight: 400; font-display: swap; src: url("../assets/fonts/figtree-400.woff2") format("woff2"); }
 @font-face { font-family: "Figtree"; font-weight: 600; font-display: swap; src: url("../assets/fonts/figtree-600.woff2") format("woff2"); }
@@ -52,7 +53,7 @@
 .logo { width: 4.5rem; height: 4.5rem; margin-top: var(--s5); object-fit: contain; background: #fff; border-radius: 6px; padding: var(--s1); }
 .logo[src*="forma=redondo"] { border-radius: 50%; padding: 0; }
 /* O tamanho do nome acompanha a maior palavra, para não quebrar no meio. */
-.hero-panel h1 { font-size: calc(clamp(2.5rem, 190cqi / var(--chars), 4.75rem) * var(--title-scale, 1)); line-height: 1.02; margin-block: var(--s5) var(--s2); overflow-wrap: anywhere; }
+.hero-panel h1 { font-size: calc(clamp(2.5rem, 190cqi / var(--chars), 4.75rem) * var(--title-scale, 1) * var(--font-fit, 1)); line-height: 1.02; margin-block: var(--s5) var(--s2); overflow-wrap: anywhere; }
 .logo + h1 { margin-top: var(--s3); }
 .tagline { font-size: calc(1.0625rem * var(--text-scale, 1)); max-width: 40ch; }
 .facts { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); margin: var(--s3) 0 0; font-size: 0.875rem; }
@@ -60,6 +61,10 @@
 .facts div::before { content: ""; align-self: center; width: 0.4rem; height: 0.4rem; border-radius: 50%; background: var(--tag); }
 .facts dd { margin: 0; font-weight: 800; }
 .mural { display: block; width: 100%; height: clamp(8rem, 20svh, 14rem); object-fit: cover; }
+/* A capa é o fundo de todo o topo. O véu escuro garante a leitura sobre qualquer foto. */
+.store-hero.with-cover { position: relative; isolation: isolate; color: var(--hero-text, #fff); text-shadow: 0 1px 3px #0009; }
+.store-hero.with-cover::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(0 0 0 / 0.55); }
+.store-hero.with-cover .mural { position: absolute; inset: 0; z-index: -2; height: 100%; }
 
 /* faixa de categorias */
 .cats { position: sticky; top: 0; z-index: 2; background: #16120f; }

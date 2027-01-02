@@ -1,0 +1,18 @@
+/* Fontes livres (licença OFL), servidas pelo próprio site. Só baixa a que a loja usa. */
+@font-face { font-family: "Lora"; font-weight: 400; font-display: swap; src: url("../assets/fonts/lora-latin-700.woff2") format("woff2"); }
+@font-face { font-family: "Playfair"; font-weight: 400; font-display: swap; src: url("../assets/fonts/playfair-display-latin-700.woff2") format("woff2"); }
+@font-face { font-family: "Pacifico"; font-weight: 400; font-display: swap; src: url("../assets/fonts/pacifico-latin-400.woff2") format("woff2"); }
+@font-face { font-family: "Fredoka"; font-weight: 400; font-display: swap; src: url("../assets/fonts/fredoka-latin-600.woff2") format("woff2"); }
+@font-face { font-family: "Montserrat"; font-weight: 400; font-display: swap; src: url("../assets/fonts/montserrat-latin-800.woff2") format("woff2"); }
+
+/* --font-fit encolhe o nome da loja: a Cartaz é estreita, as outras ocupam mais largura. */
+[data-font][data-font="cartaz"] { --font-display: "Anton", "Bricolage-fallback", sans-serif; --font-fit: 1; }
+[data-font][data-font="classica"] { --font-display: "Lora", Georgia, serif; --font-fit: 0.74; }
+[data-font][data-font="elegante"] { --font-display: "Playfair", Georgia, serif; --font-fit: 0.72; }
+[data-font][data-font="manuscrita"] { --font-display: "Pacifico", cursive; --font-fit: 0.68; }
+[data-font][data-font="arredondada"] { --font-display: "Fredoka", system-ui, sans-serif; --font-fit: 0.76; }
+[data-font][data-font="moderna"] { --font-display: "Montserrat", system-ui, sans-serif; --font-fit: 0.62; }
+
+/* Só a Cartaz usa tudo em maiúsculas; nas outras isso estraga o desenho da letra. */
+[data-font]:not([data-font="cartaz"]) :is(h1, h2, h3, h4, legend, .cats a, .solid, .cart-bar span, .preview-hero, .preview-cover) { text-transform: none; letter-spacing: 0; }
+[data-font="manuscrita"] :is(h1, h2) { line-height: 1.3; }
