@@ -157,8 +157,13 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await customer.getByLabel("Telefone com DDD").fill(`11 9${String(Date.now()).slice(-8)}`);
   await accessible(customer);
   await customer.getByRole("button", { name: "Enviar pedido" }).click();
-  await expect(customer.getByRole("status").filter({ hasText: "enviado" })).toContainText("30,50");
+  // Depois de pedir, o cliente cai na tela de acompanhamento.
+  await expect(customer.getByRole("heading", { name: "Esperando a loja aprovar" })).toBeVisible();
+  await expect(customer.getByRole("region", { name: "Resumo do pedido" })).toContainText("30,50");
   await expect(customer.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", /wa\.me\/5511999990000\?text=/);
+  await accessible(customer);
+  await customer.getByRole("link", { name: "Voltar ao cardápio" }).click();
+  await expect(customer.getByRole("link", { name: /Acompanhar o pedido nº/ })).toBeVisible();
 
   // Produto vendido por tamanho: cada um com o seu preço final.
   await page.getByRole("button", { name: "Novo produto em Marmitas" }).click();
@@ -280,8 +285,10 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await expect(customer.getByLabel("Seu nome")).toHaveValue("Cliente Bairro");
   await accessible(customer);
   await customer.getByRole("button", { name: "Enviar pedido" }).click();
-  await expect(customer.getByRole("status").filter({ hasText: "enviado" })).toBeVisible();
+  await expect(customer.getByRole("heading", { name: "Esperando a loja aprovar" })).toBeVisible();
   // O endereço do pedido fica guardado na conta.
+  await customer.getByRole("link", { name: "Voltar ao cardápio" }).click();
+  await expect(customer.getByRole("link", { name: /Acompanhar o pedido nº/ })).toBeVisible();
   await customer.reload();
   await customer.getByRole("button", { name: "Minha conta (Cliente)" }).click();
   await expect(account).toContainText("Rua das Acácias, nº 20. Ref.: Perto da escola, São Luiz");
@@ -301,15 +308,21 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await notice.getByRole("button", { name: "Silenciar" }).click();
   await expect(notice).toBeHidden();
   await page.getByRole("link", { name: "Ver pedidos" }).click();
-  await expect(page.getByText("1x Marmita do dia (Média, Ovo frito)")).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "Marmita do dia" }).filter({ hasText: "Média, Ovo frito" })).toBeVisible();
   await accessible(page);
   await expect(page.getByText("Rua das Acácias, nº 20. Ref.: Perto da escola, São Luiz")).toBeVisible();
   await expect(page.getByText("Sem Cebola. sem pressa")).toBeVisible();
   // Aceitar abre a impressão do cupom daquele pedido.
   await page.evaluate(() => { const w = window as unknown as { prints: number }; w.prints = 0; window.print = () => { w.prints += 1; }; });
   const prints = () => page.evaluate(() => (window as unknown as { prints: number }).prints);
-  await page.getByRole("button", { name: /aceitar e imprimir/i }).last().click();
-  await expect(page.getByRole("heading", { name: /: Aceito$/ })).toBeVisible();
+  await page.getByRole("button", { name: /aceitar e imprimir/i }).first().click();
+  await expect(page.locator(".comanda header").getByText("Aceito")).toBeVisible();
+  // O cliente vê a aprovação sem fazer nada.
+  await customer.getByRole("link", { name: /Acompanhar o pedido nº/ }).click();
+  await expect(customer.getByRole("heading", { name: "A loja aprovou o seu pedido" })).toBeVisible();
+  await expect(customer.locator('[aria-current="step"]')).toContainText("Aprovado");
+  await accessible(customer);
+  await customer.getByRole("link", { name: "Voltar ao cardápio" }).click();
   await expect.poll(prints).toBe(1);
   const receipt = page.locator(".receipt");
   await expect(receipt).toContainText("Marmita do dia");

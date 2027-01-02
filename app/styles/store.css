@@ -181,3 +181,4 @@ img.hero-mural { object-fit: cover; }
 .add:not(:disabled) { border-color: light-dark(#fff, #f6f1ec59); }
 .cart-bar { border: 1px solid light-dark(transparent, #f6f1ec59); }
 .pix { display: grid; gap: var(--s3); } .pix label { display: grid; gap: var(--s2); } .pix textarea { width: 100%; padding: var(--s2); font: 400 0.875rem/1.4 monospace; overflow-wrap: anywhere; } .pix-qr { justify-self: center; background: #fff; border-radius: 6px; }
+.last-order { display: flex; justify-content: center; align-items: center; min-height: var(--touch); padding: var(--s3) var(--s4); background: var(--tag); color: #16120f; font-weight: 800; text-decoration: none; }

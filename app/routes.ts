@@ -4,6 +4,7 @@ export default [
   index("routes/home.tsx"),
   route("loja/:slug", "routes/store.tsx"),
   route("loja/:slug/pix", "routes/store-pix.ts"),
+  route("loja/:slug/pedido/:chave", "routes/track.tsx"),
   route("loja/:slug/google", "routes/store-google.ts"),
   layout("routes/panel-layout.tsx", [
     route("entrar", "routes/login.tsx"),

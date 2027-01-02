@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Form, Link, useRevalidator } from "react-router";
+import { Link, useRevalidator } from "react-router";
+import { OrderCard } from "../components/OrderCard";
 import { PageHero } from "../components/PageHero";
 import { Receipt } from "../components/Receipt";
 import { formatBRL } from "../lib/demo-stores";
@@ -104,53 +105,62 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
     // Só um novo pedido de impressão (job) dispara; a atualização automática da lista, não.
   }, [job]);
 
+  const card = (order: (typeof orders)[number]) => {
+    const delivery = order.delivery_address as { texto?: string; bairro?: string } | null;
+    const address = delivery && [delivery.texto, delivery.bairro].filter(Boolean).join(", ");
+    const printable = order.status !== "recusado" && order.status !== "cancelado" && order.status !== "recebido";
+    const actions = (isMember ? (NEXT[order.status] ?? []) : []).map(([to, label]): [string, string] => [to,
+      to !== "aceito" ? label : order.payment_method === "pix" && !order.paid_at ? "Pix recebido: aceitar e imprimir" : "Aceitar e imprimir"]);
+    return (
+      <OrderCard key={order.id} id={order.id} number={order.number} status={order.status} delivery={!!delivery}
+        label={LABEL[order.status] ?? order.status} time={time.format(new Date(order.created_at))} actions={actions}
+        onPrint={printable ? () => setJob({ id: order.id, at: Date.now() }) : undefined}>
+        <ul className="items">
+          {order.order_items.map((item) => (
+            <li key={item.id}>
+              <b>{item.quantity}x</b>
+              <span>{item.name}
+                {item.order_item_options.length > 0 && <small>{item.order_item_options.map((o) => o.name).join(", ")}</small>}
+                {item.notes && <strong className="item-change">{item.notes}</strong>}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {order.notes && <p><strong className="item-change">Obs.: {order.notes}</strong></p>}
+        <div className="money">
+          <strong>{formatBRL(order.total_cents)}</strong>
+          {order.paid_at
+            ? <span className="badge paid">{order.refunded_at ? "Pix devolvido ao cliente" : "Pago pelo Pix automático"}</span>
+            : <span className="badge">{isPayment(order.payment_method) ? PAYMENTS[order.payment_method] : order.payment_method}</span>}
+        </div>
+        <p><strong>{delivery ? "🛵 Entregar" : "🛍️ Vai retirar na loja"}</strong>{address && <><br />{address}</>}</p>
+        <p>{order.contact_name}, <a href={`tel:${order.contact_phone}`}>{order.contact_phone}</a></p>
+      </OrderCard>
+    );
+  };
+  const groups: [string, typeof orders][] = [
+    ["Novos", orders.filter((o) => o.status === "recebido")],
+    ["Em andamento", orders.filter((o) => ["aceito", "em_preparo", "pronto", "saiu_para_entrega"].includes(o.status))],
+    ["Finalizados", orders.filter((o) => ["entregue", "recusado", "cancelado", "expirado", "aguardando_pagamento", "pago"].includes(o.status))],
+  ];
+
   return (
     <>
       <PageHero title={`Pedidos de ${name}`}>
         <p>A lista se atualiza sozinha a cada 20 segundos.</p>
         <p><Link className="hero-button" to={`/painel/${slug}`}>Voltar para a loja</Link>{" "}<Link className="hero-button" to={`/gestao/${slug}/clientes`}>Ver clientes</Link></p>
       </PageHero>
-      <div className="wrap tickets">
+      <div className="wrap board">
       {actionData?.error && <p className="error toast" role="alert">{actionData.error}</p>}
       {orders.length === 0 && <p>Nenhum pedido ainda. Divulgue o link da loja para os clientes.</p>}
       {printError && <p className="error toast" role="alert">{printError}</p>}
       <p className="paper"><Link className="pill" to={`/painel/${slug}/impressora`}>Configurar impressora</Link></p>
-      {orders.map((order) => {
-        const delivery = order.delivery_address as { texto?: string; bairro?: string } | null;
-        const address = delivery && [delivery.texto, delivery.bairro].filter(Boolean).join(", ");
-        return (
-          <section key={order.id} className="ticket order" data-status={order.status} aria-label={`Pedido ${order.number}`}>
-            <h2>Pedido nº {order.number}: {LABEL[order.status] ?? order.status}</h2>
-            <p className="note">{time.format(new Date(order.created_at))}</p>
-            <ul className="rows">
-              {order.order_items.map((item) => (
-                <li key={item.id}>
-                  <span>{item.quantity}x {item.name} {item.order_item_options.length > 0 && `(${item.order_item_options.map((o) => o.name).join(", ")})`}
-                  {item.notes && <strong className="item-change">{item.notes}</strong>}</span>
-                </li>
-              ))}
-            </ul>
-            <p><strong>{formatBRL(order.total_cents)}</strong>, {isPayment(order.payment_method) ? PAYMENTS[order.payment_method] : order.payment_method}</p>
-            {order.paid_at && <p><strong>{order.refunded_at ? "Pix devolvido ao cliente" : "Pago pelo Pix automático"}</strong></p>}
-            <p>{order.contact_name}, {order.contact_phone}</p>
-            <p>{address ?? "Vai retirar na loja"}</p>
-            {order.notes && <p>Obs.: {order.notes}</p>}
-            {isMember && NEXT[order.status] && (
-              <Form method="post" className="buttons" preventScrollReset>
-                <input type="hidden" name="id" value={order.id} />
-                {(NEXT[order.status] ?? []).map(([to, label], i) => (
-                  <button key={to} className={i === 0 ? "solid" : "ghost"} name="para" value={to}>
-                    {to === "aceito" ? (order.payment_method === "pix" && !order.paid_at ? "Pix recebido: aceitar e imprimir" : "Aceitar e imprimir") : label}
-                  </button>
-                ))}
-              </Form>
-            )}
-            {order.status !== "recusado" && order.status !== "cancelado" && order.status !== "recebido" && (
-              <button type="button" className="link-button" onClick={() => setJob({ id: order.id, at: Date.now() })}>Imprimir cupom</button>
-            )}
-          </section>
-        );
-      })}
+      {groups.map(([title, list]) => list.length > 0 && (
+        <section key={title} aria-label={title}>
+          <h2>{title} <span>{list.length}</span></h2>
+          <div className="comandas">{list.map(card)}</div>
+        </section>
+      ))}
       </div>
       {printing && printer.mode === "sistema" && <Receipt store={name} order={receiptOf(printing)} paper={printer.paper} />}
     </>
