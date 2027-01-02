@@ -363,7 +363,7 @@ export default function PanelStore({ loaderData, actionData }: Route.ComponentPr
       {sheet?.kind === "categoria" && (
         <Sheet title="Nova categoria" error={error} onClose={close}>
           <Form method="post" className="form" preventScrollReset>
-            <label className="headline">Nome da categoria<input name="nome" required maxLength={60} placeholder="Açaís, pizzas, bebidas" /></label>
+            <label className="headline">Nome da categoria<input name="nome" required maxLength={60} placeholder="Ex.: Destaques, Bebidas" /></label>
             <button className="solid big" name="intent" value="categoria">Criar categoria</button>
           </Form>
         </Sheet>
@@ -424,7 +424,7 @@ function NewProduct({ category }: { category: string }) {
     <Form method="post" encType="multipart/form-data" className="form" preventScrollReset>
       <input type="hidden" name="categoria" value={category} />
       <ImageInput name="foto" label="Foto do produto (opcional)" maxSide={1200} />
-      <label className="headline">Nome do produto<input name="nome" required maxLength={100} placeholder="Açaí da casa" /></label>
+      <label className="headline">Nome do produto<input name="nome" required maxLength={100} placeholder="Como aparece no cardápio" /></label>
       <label>Descrição<input name="descricao" maxLength={500} placeholder="O que vem nele" /></label>
       <IngredientsField />
       {!sizes && <Money label="Preço" name="preco" />}

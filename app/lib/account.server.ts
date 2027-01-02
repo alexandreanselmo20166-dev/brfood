@@ -1,7 +1,7 @@
 import { digits } from "./order";
 
 /** Conta do cliente numa loja. A senha e a sessão são conferidas no banco. */
-export type PastOrder = { number: number; status: string; totalCents: number; createdAt: string; items: string[] };
+export type PastOrder = { number: number; status: string; totalCents: number; createdAt: string; items: string[]; chave: string; delivery: boolean };
 export type Account = { name: string; phone: string; address: string | null; neighborhood: string | null; orders: PastOrder[] };
 export type AccountResult = { account: true; ok: boolean; error?: string; token?: string };
 

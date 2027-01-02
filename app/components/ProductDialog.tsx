@@ -52,19 +52,18 @@ export function ProductDialog({ product, category, onClose, onAdd }: Props) {
       ))}
       {!!product.ingredients?.length && (
         <fieldset>
-          <legend>Quer tirar algo? <small>desmarque</small></legend>
+          <legend>Quer tirar algo? <small>marque o que não quer</small></legend>
           {product.ingredients.map((ingredient) => (
             <label key={ingredient} className="choice">
-              <input type="checkbox" checked={!removed.includes(ingredient)}
-                onChange={(event) => setRemoved(event.target.checked ? removed.filter((i) => i !== ingredient) : [...removed, ingredient])} />
-              <span>{ingredient}</span>
-              {removed.includes(ingredient) && <span>sem</span>}
+              <input type="checkbox" checked={removed.includes(ingredient)}
+                onChange={(event) => setRemoved(event.target.checked ? [...removed, ingredient] : removed.filter((i) => i !== ingredient))} />
+              <span>Sem {ingredient.toLocaleLowerCase("pt-BR")}</span>
             </label>
           ))}
         </fieldset>
       )}
       <label className="item-note">Alguma observação?
-        <input value={note} maxLength={140} onChange={(event) => setNote(event.target.value)} placeholder="Ex.: ponto da carne, molho à parte" />
+        <input value={note} maxLength={140} onChange={(event) => setNote(event.target.value)} placeholder="Um recado sobre este item" />
       </label>
       {error && <p className="error" role="alert">{error}</p>}
       </div>

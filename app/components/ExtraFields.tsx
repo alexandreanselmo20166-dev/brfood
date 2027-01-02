@@ -20,7 +20,7 @@ function PriceRows({ legend, field, item, placeholders, start = 1, hint }: Props
   );
 }
 
-export const ExtraFields = () => <PriceRows legend="Adicionais (opcional)" field="adicional" item="Adicional" placeholders={["Queijo extra"]} />;
+export const ExtraFields = () => <PriceRows legend="Adicionais (opcional)" field="adicional" item="Adicional" placeholders={["Nome do adicional"]} />;
 
 export const SizeFields = ({ legend = "Tamanhos (opcional)" }: { legend?: string }) => (
   <PriceRows legend={legend} field="tamanho" item="Tamanho" placeholders={["300 ml", "500 ml"]} start={2}

@@ -3,6 +3,7 @@ import { data, isRouteErrorResponse } from "react-router";
 import { parseAddress, readAddress } from "../lib/address";
 import { AccountDialog } from "../components/AccountDialog";
 import { CategoryNav } from "../components/CategoryNav";
+import { MyOrders } from "../components/MyOrders";
 import { Checkout } from "../components/Checkout";
 import { ProductArt } from "../components/ProductArt";
 import { ProductDialog } from "../components/ProductDialog";
@@ -207,6 +208,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
           </dl>
         </div>
       </header>
+      <MyOrders slug={store.slug} account={account?.orders} />
 
       {store.categories.length > 0 && <CategoryNav categories={store.categories} />}
 

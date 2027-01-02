@@ -1,0 +1,41 @@
+/* Acompanhamento: a senha do balcão em cima, as etapas como uma fila que vai andando. */
+.track { min-height: 100svh; padding-bottom: var(--s6); }
+.track-top { display: grid; justify-items: center; gap: var(--s2); padding: var(--s4) var(--s4) var(--s6); background: var(--store); color: var(--on-store); text-align: center; }
+.track-top[data-stopped] { background: #16120f; color: #fff; }
+.track-top > a { justify-self: start; display: inline-flex; align-items: center; min-height: var(--touch); color: inherit; font-weight: 800; }
+.senha { display: grid; margin: 0; padding: var(--s3) var(--s6); background: #fff; color: #16120f; border-radius: 8px; rotate: -2deg; box-shadow: 0 6px 0 #0003; }
+.senha span { font-weight: 800; font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.15em; }
+.senha strong { font: 400 clamp(4rem, 22vw, 6.5rem)/1 var(--font-display); }
+.track-icon { margin: var(--s4) 0 0; font-size: 3.5rem; line-height: 1; }
+.track-top h1 { margin: var(--s2) 0 0; font-size: clamp(2rem, 9vw, 3.25rem); line-height: 1.05; text-wrap: balance; }
+.live { display: flex; align-items: center; gap: var(--s2); margin: 0; font-size: 0.875rem; font-weight: 600; }
+.live::before { content: ""; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--tag); animation: blink 1.4s ease-in-out infinite; }
+.track-body { display: grid; gap: var(--s5); width: min(100% - 2rem, 30rem); margin: var(--s5) auto 0; }
+.track-note { margin: 0; font-weight: 600; text-align: center; }
+
+.steps { margin: 0; padding: 0; list-style: none; }
+.steps li { position: relative; display: grid; grid-template-columns: 3.25rem 1fr auto; align-items: center; gap: var(--s3); min-height: 4.25rem; }
+.steps li:not(:last-child)::after { content: ""; position: absolute; left: calc(1.625rem - 3px); top: calc(50% + 1.625rem); height: calc(100% - 3.25rem); width: 6px; background: var(--line); }
+.steps li[data-state="done"]:not(:last-child)::after { background: #1f7a3d; }
+.dot { display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border: 3px solid var(--line); border-radius: 50%; font-size: 1.35rem; }
+.steps li[data-state="next"] { color: var(--muted); }
+.steps li[data-state="next"] .dot { filter: grayscale(1); opacity: 0.6; }
+.steps li[data-state="done"] .dot { border-color: #1f7a3d; background: #1f7a3d; color: #fff; font-weight: 800; }
+.steps li[data-state="now"] .dot { border-color: #16120f; background: var(--tag); animation: pulse 1.8s ease-out infinite; }
+.steps li[data-state="now"] strong { font: 800 1.5rem var(--font-text); }
+.steps time { font-variant-numeric: tabular-nums; font-size: 0.875rem; color: var(--muted); }
+
+.stub { padding: var(--s4); border: 2px dashed var(--line); border-radius: 8px; }
+.stub h2 { margin: 0 0 var(--s3); font-size: 1.25rem; }
+.stub ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s2); }
+.stub li { display: flex; gap: var(--s2); }
+.stub em { display: block; font-style: normal; font-weight: 800; }
+.stub .total { display: flex; justify-content: space-between; margin: var(--s3) 0 0; padding-top: var(--s3); border-top: 2px solid var(--line); }
+.track .solid.link { justify-content: center; text-align: center; }
+
+@keyframes pulse { from { box-shadow: 0 0 0 0 color-mix(in oklab, var(--tag), transparent 20%); } to { box-shadow: 0 0 0 14px transparent; } }
+@keyframes blink { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .live::before, .steps li[data-state="now"] .dot { animation: none; } }
+.reason { display: grid; gap: var(--s1); margin: 0; padding: var(--s4); border: 3px solid #b9231a; border-radius: 8px; text-align: center; }
+.reason span { font-size: 0.875rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; }
+.reason strong { font-size: 1.25rem; }

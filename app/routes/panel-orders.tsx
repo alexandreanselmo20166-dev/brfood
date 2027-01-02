@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
-import { Form, Link, useRevalidator } from "react-router";
+import { Link, useRevalidator } from "react-router";
+import { OrderCard } from "../components/OrderCard";
 import { PageHero } from "../components/PageHero";
 import { Receipt } from "../components/Receipt";
 import { formatBRL } from "../lib/demo-stores";
 import { FormError } from "../lib/forms";
+import { CANCEL_REASONS, OTHER_REASON } from "../lib/order-status";
 import { isPayment, PAYMENTS } from "../lib/order";
 import { check, dbContext, formAction, loadStore, requireUserMiddleware, userContext } from "../lib/panel.server";
 import { DEFAULT_PRINTER, escpos, loadPrinter, type ReceiptOrder } from "../lib/printer";
@@ -33,7 +35,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const db = context.get(dbContext);
   const { store, isMember } = await loadStore(db, context.get(userContext).id, params.slug);
   const { data: orders, error } = await db.from("orders")
-    .select("id,number,status,payment_method,subtotal_cents,delivery_fee_cents,total_cents,contact_name,contact_phone,delivery_address,notes,created_at,paid_at,refunded_at,order_items(id,name,quantity,notes,order_item_options(name))")
+    .select("id,number,status,payment_method,subtotal_cents,delivery_fee_cents,total_cents,contact_name,contact_phone,delivery_address,notes,created_at,paid_at,refunded_at,order_items(id,name,quantity,notes,order_item_options(name)),order_events(reason)")
     .eq("store_id", store.id).order("created_at", { ascending: false }).limit(50);
   if (error) throw error;
   return { slug: store.slug, name: store.name, timezone: store.timezone, isMember, orders };
@@ -48,12 +50,22 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     const to = String(form.get("para")) as Status;
     if (!Object.values(NEXT).flat().some(([status]) => status === to)) throw new FormError("Ação desconhecida.");
     const order = String(form.get("id"));
-    check(await db.rpc("transition_order", { p_order: order, p_to: to }));
+    const stopping = to === "recusado" || to === "cancelado";
+    let reason = stopping ? String(form.get("motivo") ?? "") : "";
+    if (reason === OTHER_REASON) reason = String(form.get("outro") ?? "").trim().slice(0, 200);
+    else if (reason && !CANCEL_REASONS.includes(reason)) reason = "";
+    if (stopping && !reason) throw new FormError("Escolha o motivo para o cliente saber o que aconteceu.");
+    check(await db.rpc("transition_order", { p_order: order, p_to: to, ...(reason && { p_reason: reason }) }));
+    // Avisa o cliente que ligou as notificações; se falhar, o pedido segue normal.
+    const { data: changed } = await db.from("orders").select("number,paid_at").eq("id", order).maybeSingle();
+    if (changed) {
+      context.get(cloudflareContext).ctx.waitUntil(fetch(`${env.SUPABASE_URL}/functions/v1/avisar-pedido`,
+        { method: "POST", body: JSON.stringify({ cliente: changed.number }) }).catch(() => null));
+    }
     // Pedido pago que a loja recusa ou cancela: devolve o dinheiro.
-    if (to === "recusado" || to === "cancelado") {
-      const { data: row } = await db.from("orders").select("number,paid_at").eq("id", order).maybeSingle();
-      if (row?.paid_at) {
-        const refund = await payments<{ refunded?: boolean }>(env.SUPABASE_URL, { acao: "estornar", numero: row.number });
+    if (stopping) {
+      if (changed?.paid_at) {
+        const refund = await payments<{ refunded?: boolean }>(env.SUPABASE_URL, { acao: "estornar", numero: changed.number });
         if (!refund.refunded) throw new FormError("O pedido foi cancelado, mas o estorno falhou. Devolva o valor pelo Mercado Pago.");
       }
     }
@@ -104,53 +116,72 @@ export default function PanelOrders({ loaderData, actionData }: Route.ComponentP
     // Só um novo pedido de impressão (job) dispara; a atualização automática da lista, não.
   }, [job]);
 
+  const card = (order: (typeof orders)[number]) => {
+    const delivery = order.delivery_address as { texto?: string; bairro?: string } | null;
+    const address = delivery && [delivery.texto, delivery.bairro].filter(Boolean).join(", ");
+    const printable = order.status !== "recusado" && order.status !== "cancelado" && order.status !== "recebido";
+    const actions = (isMember ? (NEXT[order.status] ?? []) : []).map(([to, label]): [string, string] => [to,
+      to !== "aceito" ? label : order.payment_method === "pix" && !order.paid_at ? "Pix recebido: aceitar e imprimir" : "Aceitar e imprimir"]);
+    return (
+      <OrderCard key={order.id} id={order.id} number={order.number} status={order.status} delivery={!!delivery}
+        label={LABEL[order.status] ?? order.status} time={time.format(new Date(order.created_at))} actions={actions}
+        onPrint={printable ? () => setJob({ id: order.id, at: Date.now() }) : undefined}>
+        <ul className="items">
+          {order.order_items.map((item) => (
+            <li key={item.id}>
+              <b>{item.quantity}x</b>
+              <span>{item.name}
+                {item.order_item_options.length > 0 && <small>{item.order_item_options.map((o) => o.name).join(", ")}</small>}
+                {item.notes && <strong className="item-change">{item.notes}</strong>}
+              </span>
+            </li>
+          ))}
+        </ul>
+        {order.notes && <p><strong className="item-change">Obs.: {order.notes}</strong></p>}
+        <div className="money">
+          <strong>{formatBRL(order.total_cents)}</strong>
+          {order.paid_at
+            ? <span className="badge paid">{order.refunded_at ? "Pix devolvido ao cliente" : "Pago pelo Pix automático"}</span>
+            : <span className="badge">{isPayment(order.payment_method) ? PAYMENTS[order.payment_method] : order.payment_method}</span>}
+        </div>
+        <p><strong>{delivery ? "🛵 Entregar" : "🛍️ Vai retirar na loja"}</strong>{address && <><br />{address}</>}</p>
+        <p>{order.contact_name}, <a href={`tel:${order.contact_phone}`}>{order.contact_phone}</a></p>
+        {(order.status === "recusado" || order.status === "cancelado") && (() => {
+          const reason = order.order_events.find((e) => e.reason)?.reason;
+          const text = `Olá, ${order.contact_name}. O seu pedido nº ${order.number} foi cancelado.${reason ? ` Motivo: ${reason}.` : ""}`;
+          return (
+            <>
+              {reason && <p><strong>Motivo: {reason}</strong></p>}
+              <a className="pill" href={`https://wa.me/55${(order.contact_phone ?? "").replace(/\D/g, "")}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">Avisar o cliente pelo WhatsApp</a>
+            </>
+          );
+        })()}
+      </OrderCard>
+    );
+  };
+  const groups: [string, typeof orders][] = [
+    ["Novos", orders.filter((o) => o.status === "recebido")],
+    ["Em andamento", orders.filter((o) => ["aceito", "em_preparo", "pronto", "saiu_para_entrega"].includes(o.status))],
+    ["Finalizados", orders.filter((o) => ["entregue", "recusado", "cancelado", "expirado", "aguardando_pagamento", "pago"].includes(o.status))],
+  ];
+
   return (
     <>
       <PageHero title={`Pedidos de ${name}`}>
         <p>A lista se atualiza sozinha a cada 20 segundos.</p>
         <p><Link className="hero-button" to={`/painel/${slug}`}>Voltar para a loja</Link>{" "}<Link className="hero-button" to={`/gestao/${slug}/clientes`}>Ver clientes</Link></p>
       </PageHero>
-      <div className="wrap tickets">
+      <div className="wrap board">
       {actionData?.error && <p className="error toast" role="alert">{actionData.error}</p>}
       {orders.length === 0 && <p>Nenhum pedido ainda. Divulgue o link da loja para os clientes.</p>}
       {printError && <p className="error toast" role="alert">{printError}</p>}
       <p className="paper"><Link className="pill" to={`/painel/${slug}/impressora`}>Configurar impressora</Link></p>
-      {orders.map((order) => {
-        const delivery = order.delivery_address as { texto?: string; bairro?: string } | null;
-        const address = delivery && [delivery.texto, delivery.bairro].filter(Boolean).join(", ");
-        return (
-          <section key={order.id} className="ticket order" data-status={order.status} aria-label={`Pedido ${order.number}`}>
-            <h2>Pedido nº {order.number}: {LABEL[order.status] ?? order.status}</h2>
-            <p className="note">{time.format(new Date(order.created_at))}</p>
-            <ul className="rows">
-              {order.order_items.map((item) => (
-                <li key={item.id}>
-                  <span>{item.quantity}x {item.name} {item.order_item_options.length > 0 && `(${item.order_item_options.map((o) => o.name).join(", ")})`}
-                  {item.notes && <strong className="item-change">{item.notes}</strong>}</span>
-                </li>
-              ))}
-            </ul>
-            <p><strong>{formatBRL(order.total_cents)}</strong>, {isPayment(order.payment_method) ? PAYMENTS[order.payment_method] : order.payment_method}</p>
-            {order.paid_at && <p><strong>{order.refunded_at ? "Pix devolvido ao cliente" : "Pago pelo Pix automático"}</strong></p>}
-            <p>{order.contact_name}, {order.contact_phone}</p>
-            <p>{address ?? "Vai retirar na loja"}</p>
-            {order.notes && <p>Obs.: {order.notes}</p>}
-            {isMember && NEXT[order.status] && (
-              <Form method="post" className="buttons" preventScrollReset>
-                <input type="hidden" name="id" value={order.id} />
-                {(NEXT[order.status] ?? []).map(([to, label], i) => (
-                  <button key={to} className={i === 0 ? "solid" : "ghost"} name="para" value={to}>
-                    {to === "aceito" ? (order.payment_method === "pix" && !order.paid_at ? "Pix recebido: aceitar e imprimir" : "Aceitar e imprimir") : label}
-                  </button>
-                ))}
-              </Form>
-            )}
-            {order.status !== "recusado" && order.status !== "cancelado" && order.status !== "recebido" && (
-              <button type="button" className="link-button" onClick={() => setJob({ id: order.id, at: Date.now() })}>Imprimir cupom</button>
-            )}
-          </section>
-        );
-      })}
+      {groups.map(([title, list]) => list.length > 0 && (
+        <section key={title} aria-label={title}>
+          <h2>{title} <span>{list.length}</span></h2>
+          <div className="comandas">{list.map(card)}</div>
+        </section>
+      ))}
       </div>
       {printing && printer.mode === "sistema" && <Receipt store={name} order={receiptOf(printing)} paper={printer.paper} />}
     </>
