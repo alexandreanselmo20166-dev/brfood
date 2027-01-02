@@ -173,8 +173,6 @@ img.hero-mural { object-fit: cover; }
 .account .form input { min-height: var(--touch); padding: var(--s2) var(--s4); border: 2px solid var(--line); border-radius: 6px; background: transparent; color: inherit; font: 400 1rem var(--font-text); }
 .account .ghost { min-height: var(--touch); }
 .account .close { width: 100%; margin-top: var(--s3); }
-.past { list-style: none; margin: 0; padding: 0; }
-.past li { display: grid; gap: var(--s1, 0.25rem); padding-block: var(--s3); border-bottom: 1px solid var(--line); }
 .account .google { display: flex; align-items: center; justify-content: center; min-height: 3.5rem; border: 2px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); font-weight: 600; text-decoration: none; }
 .account .form select { min-height: var(--touch); padding: var(--s2) var(--s4); border: 2px solid var(--line); border-radius: 6px; background: var(--surface); color: inherit; font: 400 1rem var(--font-text); }
 /* No escuro, as peças pretas precisam de contorno para não sumir no fundo. */
@@ -190,3 +188,31 @@ img.hero-mural { object-fit: cover; }
 .my-orders .active { padding: var(--s3) var(--s3) 0; }
 .my-orders .active a { border: 3px solid #16120f; }
 .my-orders ul, .my-orders .active { width: min(100%, 40rem); margin-inline: auto; }
+
+/* perfil do cliente */
+.profile > header { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s3); padding: var(--s5) var(--s4); background: var(--store); color: var(--on-store); }
+.profile .avatar { display: grid; place-items: center; width: 3.75rem; height: 3.75rem; border-radius: 50%; background: var(--tag); color: #16120f; font: 400 2rem var(--font-display); }
+.profile > header h2 { margin: 0; overflow-wrap: anywhere; }
+.profile > header p { margin: 0; font-weight: 600; font-size: 0.875rem; }
+.profile-close { align-self: start; width: var(--touch); height: var(--touch); border: 2px solid currentColor; border-radius: 6px; background: none; color: inherit; font-size: 1.1rem; cursor: pointer; }
+.profile-body { display: grid; gap: var(--s5); padding: var(--s4) var(--s4) var(--s5); }
+.profile h3 { margin: 0; }
+.place { display: grid; grid-template-columns: auto 1fr; gap: var(--s2) var(--s3); padding: var(--s4); border-radius: 8px; background: color-mix(in oklab, var(--tag) 22%, transparent); }
+.place .pin { font-size: 1.75rem; }
+.place h3 { font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.1em; }
+.place p { margin: var(--s1) 0 0; overflow-wrap: anywhere; }
+.place button { grid-column: 2; justify-self: start; min-height: var(--touch); padding: 0; border: 0; background: none; color: var(--text); font: 800 0.9375rem var(--font-text); text-decoration: underline; cursor: pointer; }
+.profile h3.history { margin-bottom: var(--s3); font: 400 1.5rem var(--font-display); text-transform: uppercase; }
+.profile ul { display: grid; gap: var(--s3); margin: 0; padding: 0; list-style: none; }
+.profile .empty { margin: 0; padding: var(--s4); border: 2px dashed var(--line); border-radius: 8px; text-align: center; }
+.past-order { --tone: #6b625c; --on-tone: #fff; display: grid; overflow: hidden; border: 2px solid var(--tone); border-radius: 8px; color: var(--text); text-decoration: none; }
+.past-order[data-tone="new"] { --tone: #ffd23f; --on-tone: #16120f; }
+.past-order[data-tone="cook"] { --tone: #1e4fbf; }
+.past-order[data-tone="ready"], .past-order[data-tone="done"] { --tone: #1f7a3d; }
+.past-order[data-tone="stop"] { --tone: #b9231a; }
+.past-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--s2); padding: var(--s2) var(--s3); background: var(--tone); color: var(--on-tone); font-weight: 800; }
+.past-items { padding: var(--s3) var(--s3) 0; font-weight: 600; overflow-wrap: anywhere; }
+.past-foot { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3) var(--s3); }
+.past-foot time { margin-right: auto; color: var(--muted); font-size: 0.875rem; }
+.past-foot b { font: 800 1.125rem var(--font-text); }
+.profile .leave { justify-self: center; min-height: var(--touch); padding-inline: var(--s4); border: 0; background: none; color: var(--muted); font: 600 0.9375rem var(--font-text); text-decoration: underline; cursor: pointer; }
