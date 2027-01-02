@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { data, isRouteErrorResponse , Link } from "react-router";
+import { data, isRouteErrorResponse } from "react-router";
 import { parseAddress, readAddress } from "../lib/address";
 import { AccountDialog } from "../components/AccountDialog";
 import { CategoryNav } from "../components/CategoryNav";
+import { MyOrders } from "../components/MyOrders";
 import { Checkout } from "../components/Checkout";
 import { ProductArt } from "../components/ProductArt";
 import { ProductDialog } from "../components/ProductDialog";
@@ -137,14 +138,6 @@ export default function Store({ loaderData }: Route.ComponentProps) {
   const { ready, items, update } = useCart(store);
   const [open, setOpen] = useState<Product | null>(null);
   const [ordered, setOrdered] = useState(false);
-  // Último pedido deste aparelho, por um dia.
-  const [last, setLast] = useState<{ chave: string; number: number; at: number } | null>(null);
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(`pedido:${store.slug}`) ?? "null") as typeof last;
-      setLast(saved && Date.now() - saved.at < 86_400_000 ? saved : null);
-    } catch { setLast(null); }
-  }, [store.slug]);
   const clear = useCallback(() => { setOrdered(true); update([]); }, [update]);
   const lines = cartLines(store, items);
   // A barra flutuante some quando o carrinho já está na tela, para não cobrir o formulário.
@@ -215,7 +208,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
           </dl>
         </div>
       </header>
-      {last && <Link className="last-order" to={`/loja/${store.slug}/pedido/${last.chave}`}>Acompanhar o pedido nº {last.number} →</Link>}
+      <MyOrders slug={store.slug} />
 
       {store.categories.length > 0 && <CategoryNav categories={store.categories} />}
 

@@ -4,6 +4,7 @@ import type { Account } from "../lib/account.server";
 import { readAddress } from "../lib/address";
 import { AddressFields } from "./AddressFields";
 import type { CartLine } from "../lib/cart";
+import { rememberOrder } from "../lib/my-orders";
 import { formatBRL } from "../lib/demo-stores";
 import { isPayment, PAYMENTS, whatsappLink, type Payment } from "../lib/order";
 import type { OrderResult } from "../lib/place-order.server";
@@ -43,7 +44,7 @@ export function Checkout({ account, store, lines, subtotal, onSent }: Props) {
       address: field("recebimento") === "entrega" ? [readAddress(draft), field("bairro")].filter(Boolean).join(", ") : null, notes: field("observacao"),
     });
     // Guardado no aparelho, para voltar ao acompanhamento depois.
-    localStorage.setItem(`pedido:${store.slug}`, JSON.stringify({ chave, number: result.number, at: Date.now() }));
+    rememberOrder(store.slug, { chave, number: result.number, at: Date.now() });
     setDraft(null);
     onSent();
     void navigate(`/loja/${store.slug}/pedido/${chave}`, { state: { whatsapp, qr: result.pix?.qr ?? null } });

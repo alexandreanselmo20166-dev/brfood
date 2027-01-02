@@ -163,7 +163,7 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await expect(customer.getByRole("link", { name: /WhatsApp/ })).toHaveAttribute("href", /wa\.me\/5511999990000\?text=/);
   await accessible(customer);
   await customer.getByRole("link", { name: "Voltar ao cardápio" }).click();
-  await expect(customer.getByRole("link", { name: /Acompanhar o pedido nº/ })).toBeVisible();
+  await expect(customer.getByRole("navigation", { name: "Seus pedidos" })).toContainText("Pedido nº");
 
   // Produto vendido por tamanho: cada um com o seu preço final.
   await page.getByRole("button", { name: "Novo produto em Marmitas" }).click();
@@ -290,7 +290,7 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await expect(customer.getByRole("heading", { name: "Esperando a loja aprovar" })).toBeVisible();
   // O endereço do pedido fica guardado na conta.
   await customer.getByRole("link", { name: "Voltar ao cardápio" }).click();
-  await expect(customer.getByRole("link", { name: /Acompanhar o pedido nº/ })).toBeVisible();
+  await expect(customer.getByRole("navigation", { name: "Seus pedidos" })).toContainText("Pedido nº");
   await customer.reload();
   await customer.getByRole("button", { name: "Minha conta (Cliente)" }).click();
   await expect(account).toContainText("Rua das Acácias, nº 20. Ref.: Perto da escola, São Luiz");
@@ -326,7 +326,13 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await page.getByRole("button", { name: "Imprimir cupom" }).click();
   await expect.poll(prints).toBe(2);
   // O cliente vê a aprovação sem fazer nada.
-  await customer.getByRole("link", { name: /Acompanhar o pedido nº/ }).click();
+  // Os últimos pedidos ficam no topo da loja, com a situação.
+  await customer.reload();
+  const mine = customer.getByRole("navigation", { name: "Seus pedidos" });
+  await expect(mine.locator(".active")).toContainText("Aprovado");
+  await mine.locator("summary").click();
+  await accessible(customer);
+  await mine.locator(".active").getByRole("link").click();
   await expect(customer.getByRole("heading", { name: "A loja aprovou o seu pedido" })).toBeVisible();
   await expect(customer.locator('[aria-current="step"]')).toContainText("Aprovado");
   await accessible(customer);
