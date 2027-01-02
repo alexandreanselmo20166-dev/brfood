@@ -8,20 +8,20 @@ export type OptionGroup = { id: string; name: string; min: number; max: number; 
 export type Product = { id: string; name: string; description: string; priceCents: number; available: boolean; groups: OptionGroup[]; image?: string | null; ingredients?: string[] };
 export type StoreView = {
   slug: string; name: string; description: string; color: string | null; paused: boolean; logo?: string | null; cover?: string | null;
-  heroText?: string | null; textColor?: string | null; titleScale?: number; textScale?: number; font?: Font;
+  heroText?: string | null; textColor?: string | null; titleScale?: number; textScale?: number; font?: Font; pixAuto?: boolean;
   minOrderCents: number; prepMinutes: number; phone: string | null; pixKey: string | null; neighborhoods: { name: string; cents: number }[];
   categories: { id: string; name: string; products: Product[] }[];
 };
 
 const SELECT =
-  "slug,name,description,logo_path,cover_path,theme_color,hero_text_color,text_color,title_scale,text_scale,font,is_paused,min_order_cents,prep_time_minutes,phone,pix_key," +
+  "slug,name,description,logo_path,cover_path,theme_color,hero_text_color,text_color,title_scale,text_scale,font,pix_auto,is_paused,min_order_cents,prep_time_minutes,phone,pix_key," +
   "delivery_neighborhoods(name,fee_cents)," +
   "menu_categories(id,name,position,active,products(id,name,description,ingredients,image_path,price_cents,available,position," +
   "option_groups(id,name,min_select,max_select,price_rule,position,options(id,name,price_cents,available,position))))";
 
 type Positioned = { position: number };
 type Row = {
-  slug: string; name: string; description: string; theme_color: string | null; is_paused: boolean; hero_text_color?: string | null; text_color?: string | null; title_scale?: number; text_scale?: number; font?: string; logo_path?: string | null; cover_path?: string | null;
+  slug: string; name: string; description: string; theme_color: string | null; is_paused: boolean; hero_text_color?: string | null; text_color?: string | null; title_scale?: number; text_scale?: number; font?: string; pix_auto?: boolean; logo_path?: string | null; cover_path?: string | null;
   min_order_cents: number; prep_time_minutes: number; phone: string | null; pix_key: string | null;
   delivery_neighborhoods?: { name: string; fee_cents: number }[];
   menu_categories: (Positioned & {
@@ -41,7 +41,7 @@ const byPosition = <T extends Positioned>(list: T[]) => [...list].sort((a, b) =>
 export function toStoreView(row: Row, base = ""): StoreView {
   return {
     slug: row.slug, name: row.name, description: row.description, color: row.theme_color,
-    heroText: row.hero_text_color ?? null, textColor: row.text_color ?? null, titleScale: row.title_scale ?? 100, textScale: row.text_scale ?? 100, font: toFont(row.font),
+    heroText: row.hero_text_color ?? null, textColor: row.text_color ?? null, titleScale: row.title_scale ?? 100, textScale: row.text_scale ?? 100, font: toFont(row.font), pixAuto: row.pix_auto ?? false,
     logo: imageUrl(base, row.logo_path ?? null), cover: imageUrl(base, row.cover_path ?? null),
     paused: row.is_paused, phone: row.phone, pixKey: row.pix_key, minOrderCents: row.min_order_cents, prepMinutes: row.prep_time_minutes,
     neighborhoods: (row.delivery_neighborhoods ?? [])

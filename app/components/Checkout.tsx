@@ -1,15 +1,16 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useFetcher } from "react-router";
 import type { Account } from "../lib/account.server";
 import { readAddress } from "../lib/address";
 import { AddressFields } from "./AddressFields";
+import { PixPayment } from "./PixPayment";
 import type { CartLine } from "../lib/cart";
 import { formatBRL } from "../lib/demo-stores";
 import { isPayment, PAYMENTS, whatsappLink, type Payment } from "../lib/order";
-import type { OrderResult } from "../lib/place-order.server";
+import type { OrderResult, Pix } from "../lib/place-order.server";
 import type { StoreView } from "../lib/store";
 
-type Sent = { number: number; totalCents: number; whatsapp: string | null; pix: boolean };
+type Sent = { number: number; totalCents: number; whatsapp: string | null; pix: boolean; charge: Pix | null };
 type Props = { account?: Account | null; store: StoreView; lines: CartLine[]; subtotal: number; onSent: () => void };
 
 export function Checkout({ account, store, lines, subtotal, onSent }: Props) {
@@ -22,6 +23,9 @@ export function Checkout({ account, store, lines, subtotal, onSent }: Props) {
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [draft, setDraft] = useState<FormData | null>(null);
   const [sent, setSent] = useState<Sent | null>(null);
+  const [payment, setPayment] = useState<Payment>("cash");
+  const [paid, setPaid] = useState(false);
+  const onPaid = useCallback(() => setPaid(true), []);
   const fee = delivery ? (areas.find((n) => n.name === area)?.cents ?? 0) : 0;
   // Endereço salvo na conta com a página aberta: preenche sem reiniciar o formulário.
   useEffect(() => {
@@ -38,7 +42,7 @@ export function Checkout({ account, store, lines, subtotal, onSent }: Props) {
     const payment = field("pagamento");
     const method: Payment = isPayment(payment) ? payment : "cash";
     setSent({
-      number: result.number, totalCents: result.totalCents, pix: method === "pix",
+      number: result.number, totalCents: result.totalCents, pix: method === "pix", charge: result.pix ?? null,
       whatsapp: whatsappLink(store.phone, {
         number: result.number, lines, totalCents: result.totalCents, payment: method,
         name: field("nome"),
@@ -53,10 +57,12 @@ export function Checkout({ account, store, lines, subtotal, onSent }: Props) {
   if (sent) {
     return (
       <div className="card" role="status">
-        <h3>Pedido nº {sent.number} enviado</h3>
+        <h3>Pedido nº {sent.number} {!sent.charge ? "enviado" : paid ? "pago e enviado" : "aguardando o Pix"}</h3>
         <p>Total de {formatBRL(sent.totalCents)}.</p>
-        {sent.pix && store.pixKey && <p>Faça o Pix para a chave <strong>{store.pixKey}</strong> e mande o comprovante à loja.</p>}
-        {sent.whatsapp && <a className="solid link" href={sent.whatsapp} target="_blank" rel="noreferrer">Avisar a loja pelo WhatsApp</a>}
+        {sent.charge && !paid && <PixPayment slug={store.slug} number={sent.number} {...sent.charge} onPaid={onPaid} />}
+        {sent.charge && paid && <p>Pagamento confirmado. A loja já recebeu o seu pedido.</p>}
+        {sent.pix && !sent.charge && store.pixKey && <p>Faça o Pix para a chave <strong>{store.pixKey}</strong> e mande o comprovante à loja.</p>}
+        {sent.whatsapp && (!sent.charge || paid) && <a className="solid link" href={sent.whatsapp} target="_blank" rel="noreferrer">Avisar a loja pelo WhatsApp</a>}
       </div>
     );
   }
@@ -91,10 +97,14 @@ export function Checkout({ account, store, lines, subtotal, onSent }: Props) {
       <label>Telefone com DDD<input name="telefone" defaultValue={account?.phone} type="tel" required autoComplete="tel" inputMode="tel" /></label>
       <h4>Pagamento</h4>
       <label>Forma de pagamento
-        <select name="pagamento" defaultValue="cash">
-          {Object.entries(PAYMENTS).filter(([id]) => id !== "pix" || store.pixKey).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+        {/* Trocar a forma de pagamento vale um pedido novo: a chave muda junto. */}
+        <select name="pagamento" value={payment} onChange={(e) => { if (isPayment(e.target.value)) setPayment(e.target.value); setKey(crypto.randomUUID()); }}>
+          {Object.entries(PAYMENTS).filter(([id]) => id !== "pix" || store.pixKey || store.pixAuto).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
       </label>
+      {payment === "pix" && store.pixAuto && (
+        <label>E-mail (o Mercado Pago pede para gerar o Pix)<input name="email" type="email" required maxLength={200} autoComplete="email" /></label>
+      )}
       <label>Observação (troco, sem cebola)<input name="observacao" maxLength={300} /></label>
       <p className="total">Total <strong>{formatBRL(total)}</strong></p>
       <p className="note">Nome, telefone e endereço ficam no cadastro de clientes desta loja, para atender seus pedidos.</p>
