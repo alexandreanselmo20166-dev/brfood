@@ -273,7 +273,9 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
 
   await customer.getByRole("button", { name: "Escolher Marmita do dia" }).click();
   await customer.getByLabel("Média").check();
-  await customer.getByLabel("Cebola").uncheck();
+  // Nada vem marcado: o cliente marca só o que quer tirar.
+  await expect(customer.getByLabel("Sem cebola")).not.toBeChecked();
+  await customer.getByLabel("Sem cebola").check();
   await customer.getByLabel("Alguma observação?").fill("sem pressa");
   await accessible(customer);
   await customer.getByRole("button", { name: /^Adicionar/ }).click();
