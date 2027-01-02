@@ -1,14 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { AddressFields } from "./AddressFields";
-import { formatBRL } from "../lib/demo-stores";
+import { AccountProfile } from "./AccountProfile";
 import type { Account, AccountResult } from "../lib/account.server";
-
-const STATUS: Record<string, string> = {
-  recebido: "Enviado", aceito: "Aceito", em_preparo: "Em preparo", pronto: "Pronto",
-  saiu_para_entrega: "Saiu para entrega", entregue: "Entregue", recusado: "Recusado", cancelado: "Cancelado",
-};
-const date = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeZone: "America/Sao_Paulo" });
 
 type Props = { needsAddress: boolean; areas: string[]; account: Account | null; google: "erro" | "telefone" | null; slug: string; storeName: string; onClose: () => void };
 
@@ -33,8 +27,16 @@ export function AccountDialog({ needsAddress, areas, account, google, slug, stor
       // O endereço é obrigatório: para sair sem informar, só saindo da conta.
       onCancel={(event) => needsAddress && event.preventDefault()}
       onClose={() => (needsAddress ? ref.current?.showModal() : onClose())}>
+      {account && !askAddress ? (
+        <AccountProfile account={account} slug={slug} storeName={storeName} canEdit={areas.length > 0}
+          onEdit={() => setEditing(true)} onClose={() => ref.current?.close()}>
+          <fetcher.Form method="post">
+            <button className="leave" name="intent" value="sair">Sair da conta</button>
+          </fetcher.Form>
+        </AccountProfile>
+      ) : (
       <div className="sheet-body account">
-        <h2 id="conta">{askAddress ? "Seu endereço de entrega" : account ? `Olá, ${account.name}` : needsPhone ? "Falta seu telefone" : signup ? "Criar cadastro" : "Entrar"}</h2>
+        <h2 id="conta">{askAddress ? "Seu endereço de entrega" : needsPhone ? "Falta seu telefone" : signup ? "Criar cadastro" : "Entrar"}</h2>
         {askAddress ? (
           <>
             <fetcher.Form method="post" className="form">
@@ -55,24 +57,6 @@ export function AccountDialog({ needsAddress, areas, account, google, slug, stor
               </fetcher.Form>
             )}
           </>
-        ) : account ? (
-          <fetcher.Form method="post" className="form">
-            <p>Seus dados já vêm preenchidos nos pedidos de {storeName}.</p>
-            {account.address && <p>{[account.address, account.neighborhood].filter(Boolean).join(", ")}</p>}
-            {areas.length > 0 && <button type="button" className="ghost" onClick={() => setEditing(true)}>Editar endereço</button>}
-            <h3>Últimos pedidos</h3>
-            {account.orders.length === 0 && <p>Os pedidos que você fizer com a conta aberta aparecem aqui.</p>}
-            <ul className="past">
-              {account.orders.map((order) => (
-                <li key={order.number}>
-                  <a href={`/loja/${slug}/pedido/${order.chave}`}><strong>Pedido nº {order.number}, {formatBRL(order.totalCents)}</strong></a>
-                  <span>{date.format(new Date(order.createdAt))}, {STATUS[order.status] ?? order.status}</span>
-                  <span>{order.items.join(", ")}</span>
-                </li>
-              ))}
-            </ul>
-            <button className="ghost" name="intent" value="sair">Sair da conta</button>
-          </fetcher.Form>
         ) : needsPhone ? (
           <fetcher.Form method="post" className="form">
             <p>É por ele que {storeName} fala com você sobre o pedido. Só pedimos uma vez.</p>
@@ -99,6 +83,7 @@ export function AccountDialog({ needsAddress, areas, account, google, slug, stor
         )}
         {!needsAddress && <button type="button" className="ghost close" onClick={() => ref.current?.close()}>Fechar</button>}
       </div>
+      )}
     </dialog>
   );
 }
