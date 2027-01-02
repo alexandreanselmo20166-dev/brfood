@@ -88,7 +88,7 @@ export function Checkout({ account, store, lines, subtotal, onSent }: Props) {
       {payment === "pix" && store.pixAuto && (
         <label>E-mail (o Mercado Pago pede para gerar o Pix)<input name="email" type="email" required maxLength={200} autoComplete="email" /></label>
       )}
-      <label>Observação (troco, sem cebola)<input name="observacao" maxLength={300} /></label>
+      <label>Observação (troco, recado para a loja)<input name="observacao" maxLength={300} /></label>
       <p className="total">Total <strong>{formatBRL(total)}</strong></p>
       <p className="note">Nome, telefone e endereço ficam no cadastro de clientes desta loja, para atender seus pedidos.</p>
       {fetcher.data && !fetcher.data.ok && <p className="error" role="alert">{fetcher.data.error}</p>}

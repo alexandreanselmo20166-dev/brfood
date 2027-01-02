@@ -63,7 +63,7 @@ export function ProductDialog({ product, category, onClose, onAdd }: Props) {
         </fieldset>
       )}
       <label className="item-note">Alguma observação?
-        <input value={note} maxLength={140} onChange={(event) => setNote(event.target.value)} placeholder="Ex.: ponto da carne, molho à parte" />
+        <input value={note} maxLength={140} onChange={(event) => setNote(event.target.value)} placeholder="Um recado sobre este item" />
       </label>
       {error && <p className="error" role="alert">{error}</p>}
       </div>
