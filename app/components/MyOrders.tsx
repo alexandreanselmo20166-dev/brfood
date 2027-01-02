@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
+import type { PastOrder } from "../lib/account.server";
 import { myOrders, type MyOrder } from "../lib/my-orders";
 import { isFinal, stepsFor } from "../lib/order-status";
 
@@ -10,27 +11,33 @@ const label = (now: Now) => {
   return step ? `${step.icon} ${step.label}` : (OTHER[now.status] ?? "");
 };
 
-/** Atalho no topo da loja para os últimos pedidos, com a situação de cada um. */
-export function MyOrders({ slug }: { slug: string }) {
-  const [orders, setOrders] = useState<MyOrder[]>([]);
+/** Atalho no topo da loja para os últimos pedidos. Com a conta aberta eles vêm da conta, em qualquer aparelho. */
+export function MyOrders({ slug, account = [] }: { slug: string; account?: PastOrder[] }) {
+  const [device, setDevice] = useState<MyOrder[]>([]);
   const [status, setStatus] = useState<Record<string, Now>>({});
   useEffect(() => {
+    // No aparelho ficam só os pedidos feitos sem conta.
     const saved = myOrders(slug);
-    setOrders(saved);
+    setDevice(saved);
     if (!saved.length) return;
     void fetch("/aviso-pedido", { method: "POST", body: new URLSearchParams({ intent: "situacao", loja: slug, chaves: saved.map((o) => o.chave).join(",") }) })
       .then((r) => r.json() as Promise<Record<string, Now>>)
       .then(setStatus)
       .catch(() => {});
   }, [slug]);
+  const fromAccount = new Set(account.map((o) => o.chave));
+  const orders = [
+    ...account.map((o) => ({ chave: o.chave, number: o.number, at: Date.parse(o.createdAt), now: { status: o.status, delivery: o.delivery } as Now })),
+    ...device.filter((o) => !fromAccount.has(o.chave)).map((o) => ({ ...o, now: status[o.chave] })),
+  ].sort((a, b) => b.at - a.at).slice(0, 5);
   if (!orders.length) return null;
   const date = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   // O pedido em andamento fica à vista, sem precisar abrir a lista.
-  const active = orders.find((o) => !isFinal(status[o.chave]?.status ?? "entregue"));
-  const row = (o: MyOrder, now = status[o.chave]) => (
+  const active = orders.find((o) => !isFinal(o.now?.status ?? "entregue"));
+  const row = (o: (typeof orders)[number]) => (
     <Link to={`/loja/${slug}/pedido/${o.chave}`}>
       <strong>Pedido nº {o.number}</strong>
-      <span>{now ? label(now) : ""}</span>
+      <span>{o.now ? label(o.now) : ""}</span>
       <time>{date.format(o.at)}</time>
     </Link>
   );

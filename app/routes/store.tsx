@@ -208,7 +208,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
           </dl>
         </div>
       </header>
-      <MyOrders slug={store.slug} />
+      <MyOrders slug={store.slug} account={account?.orders} />
 
       {store.categories.length > 0 && <CategoryNav categories={store.categories} />}
 

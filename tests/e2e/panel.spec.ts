@@ -327,6 +327,8 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await expect.poll(prints).toBe(2);
   // O cliente vê a aprovação sem fazer nada.
   // Os últimos pedidos ficam no topo da loja, com a situação.
+  // Com a conta, não depende do que está guardado no aparelho.
+  await customer.evaluate(() => localStorage.clear());
   await customer.reload();
   const mine = customer.getByRole("navigation", { name: "Seus pedidos" });
   await expect(mine.locator(".active")).toContainText("Aprovado");

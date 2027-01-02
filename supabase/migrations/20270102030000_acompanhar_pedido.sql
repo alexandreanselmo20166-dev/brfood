@@ -66,3 +66,22 @@ create function public.order_notice(p_endpoint text) returns jsonb
   language sql stable set search_path = '' as $$ select private.order_notice(p_endpoint) $$;
 grant execute on function private.watch_order(text, uuid, text), public.watch_order(text, uuid, text),
   private.order_notice(text), public.order_notice(text) to anon, authenticated;
+
+-- A conta do cliente abre o acompanhamento dos seus pedidos em qualquer aparelho.
+create or replace function private.customer_me(p_slug text, p_token text) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('name', a.name, 'phone', a.phone, 'address', a.address, 'neighborhood', a.neighborhood,
+    'orders', coalesce((
+      select jsonb_agg(x.data order by x.created_at desc) from (
+        select o.created_at, jsonb_build_object('number', o.number, 'status', o.status, 'totalCents', o.total_cents,
+          'createdAt', o.created_at, 'chave', o.idempotency_key, 'delivery', o.delivery_address is not null,
+          'items', (select coalesce(jsonb_agg(i.quantity || 'x ' || i.name || coalesce(' (' || i.notes || ')', '')), '[]')
+                    from public.order_items i where i.order_id = o.id)) as data
+        from private.customer_orders l join public.orders o on o.id = l.order_id
+        where l.store_id = a.store_id and l.phone = a.phone
+        order by o.created_at desc limit 10) x), '[]'))
+  from private.customer_sessions t
+  join private.customer_accounts a using (store_id, phone)
+  join public.stores s on s.id = a.store_id
+  where t.token_hash = extensions.digest(p_token, 'sha256') and t.expires_at > now() and s.slug = p_slug;
+$$;

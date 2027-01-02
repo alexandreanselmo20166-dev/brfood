@@ -65,7 +65,7 @@ export function AccountDialog({ needsAddress, areas, account, google, slug, stor
             <ul className="past">
               {account.orders.map((order) => (
                 <li key={order.number}>
-                  <strong>Pedido nº {order.number}, {formatBRL(order.totalCents)}</strong>
+                  <a href={`/loja/${slug}/pedido/${order.chave}`}><strong>Pedido nº {order.number}, {formatBRL(order.totalCents)}</strong></a>
                   <span>{date.format(new Date(order.createdAt))}, {STATUS[order.status] ?? order.status}</span>
                   <span>{order.items.join(", ")}</span>
                 </li>

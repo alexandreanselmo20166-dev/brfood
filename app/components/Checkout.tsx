@@ -43,8 +43,8 @@ export function Checkout({ account, store, lines, subtotal, onSent }: Props) {
       name: field("nome"),
       address: field("recebimento") === "entrega" ? [readAddress(draft), field("bairro")].filter(Boolean).join(", ") : null, notes: field("observacao"),
     });
-    // Guardado no aparelho, para voltar ao acompanhamento depois.
-    rememberOrder(store.slug, { chave, number: result.number, at: Date.now() });
+    // Sem conta, o pedido fica guardado no aparelho; com conta, fica nela.
+    if (!account) rememberOrder(store.slug, { chave, number: result.number, at: Date.now() });
     setDraft(null);
     onSent();
     void navigate(`/loja/${store.slug}/pedido/${chave}`, { state: { whatsapp, qr: result.pix?.qr ?? null } });
