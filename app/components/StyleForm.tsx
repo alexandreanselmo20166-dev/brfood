@@ -1,5 +1,6 @@
 import { Form } from "react-router";
 import { contrast } from "../lib/color";
+import { FONTS, type Font } from "../lib/fonts";
 import { textOn } from "../lib/theme";
 import { ColorPicker } from "./ColorPicker";
 
@@ -8,7 +9,7 @@ const SWATCHES = [
   ["#b3123f", "framboesa"], ["#e86a10", "laranja"], ["#ffc21a", "manga"], ["#1c1c22", "carvão"],
 ] as const;
 
-export type Style = { color: string; heroText: string | null; textColor: string | null; titleScale: number; textScale: number };
+export type Style = { color: string; heroText: string | null; textColor: string | null; titleScale: number; textScale: number; font: Font };
 
 /** Cor opcional: desligada, a página escolhe sozinha a que se lê melhor. */
 function OptionalColor({ name, label, value, fallback, background, onChange }:
@@ -34,10 +35,21 @@ export function StyleForm({ name, value, onChange }: { name: string; value: Styl
   const set = (patch: Partial<Style>) => onChange({ ...value, ...patch });
   return (
     <Form method="post" className="form" preventScrollReset>
-      <div className="style-preview" aria-hidden="true" style={{ "--p-title": value.titleScale / 100, "--p-text": value.textScale / 100 } as React.CSSProperties}>
+      <div className="style-preview" data-font={value.font} aria-hidden="true" style={{ "--p-title": value.titleScale / 100, "--p-text": value.textScale / 100 } as React.CSSProperties}>
         <div style={{ background: value.color, color: value.heroText ?? textOn(value.color) }}><strong>{name}</strong></div>
         <div style={{ color: value.textColor ?? "#0e1433" }}><strong>Nome do produto</strong><span>Descrição que o cliente lê no cardápio.</span></div>
       </div>
+
+      <fieldset className="font-picker">
+        <legend>Tipo de letra</legend>
+        {FONTS.map(([id, label]) => (
+          <label key={id} className="choice" data-font={id}>
+            <input type="radio" name="letra" value={id} checked={value.font === id} onChange={() => set({ font: id })} />
+            <span className="sample">{name}</span>
+            <small>{label}</small>
+          </label>
+        ))}
+      </fieldset>
 
       <input type="hidden" name="cor" value={value.color} />
       <ColorPicker label="Cor da loja" value={value.color} onChange={(color) => set({ color })} />

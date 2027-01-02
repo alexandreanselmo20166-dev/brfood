@@ -163,14 +163,15 @@ export default function Store({ loaderData }: Route.ComponentProps) {
   const deliveryFrom = areas.length ? Math.min(...areas.map((n) => n.cents)) : null;
 
   return (
-    <div className="store-page" data-text={store.textColor ? "" : undefined} style={{
+    <div className="store-page" data-font={store.font ?? "cartaz"} data-text={store.textColor ? "" : undefined} style={{
       // Preço na cor da loja só quando ela é legível sobre branco.
       ...(color && { "--store": color, "--on-store": textOn(color), "--price": contrast(color, "#ffffff") >= 4.5 ? color : "#16120f" }),
       ...(store.heroText && { "--hero-text": store.heroText }),
       ...(store.textColor && { "--text-custom": store.textColor }),
       "--title-scale": (store.titleScale ?? 100) / 100, "--text-scale": (store.textScale ?? 100) / 100,
     } as React.CSSProperties}>
-      <header className="store-hero">
+      <header className={store.cover ? "store-hero with-cover" : "store-hero"}>
+        {store.cover && <img className="mural" src={store.cover} alt="" fetchPriority="high" />}
         <div className="hero-panel">
           <div className="bar">
             <p className={store.paused ? "status closed" : "status"}>{store.paused ? "Fechada no momento" : "Recebendo pedidos"}</p>
@@ -197,7 +198,6 @@ export default function Store({ loaderData }: Route.ComponentProps) {
             {store.minOrderCents > 0 && <div><dt>Pedido mínimo</dt><dd>{formatBRL(store.minOrderCents)}</dd></div>}
           </dl>
         </div>
-        {store.cover && <img className="mural" src={store.cover} alt="" fetchPriority="high" />}
       </header>
 
       {store.categories.length > 0 && <CategoryNav categories={store.categories} />}

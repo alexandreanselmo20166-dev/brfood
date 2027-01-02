@@ -93,6 +93,8 @@
 .canvas-art { position: relative; min-width: 0; }
 .canvas-art .mural { display: block; }
 .canvas .canvas-art { order: 2; }
+.canvas.with-cover .canvas-art { position: static; }
+.canvas.with-cover .hero-panel { padding-bottom: 5rem; }
 .no-cover { display: flex; align-items: center; min-height: 5rem; padding: var(--s4); background: repeating-linear-gradient(-45deg, #0000 0 14px, #ffffff1f 14px 28px); font-weight: 600; }
 .pill { display: inline-flex; align-items: center; justify-content: center; min-height: var(--touch); padding-inline: var(--s4); border: 2px solid currentColor; border-radius: 6px; background: none; color: inherit; font: 600 0.9375rem var(--font-text); text-decoration: none; cursor: pointer; transition: transform var(--fast) var(--ease); }
 button.pill:active { transform: scale(0.96); }
@@ -212,6 +214,13 @@ button.pill:active { transform: scale(0.96); }
 /* Mesmo tamanho e moldura da logo na loja. */
 .preview-logo { width: 4.5rem; height: 4.5rem; padding: var(--s1); background: #fff; border-radius: 6px; object-fit: contain; }
 .preview-logo[data-shape="redondo"] { padding: 0; border-radius: 50%; }
-.preview-cover { display: block; width: 100%; object-fit: cover; border-radius: 6px; }
-.preview-cover.phone { aspect-ratio: 400 / 180; }
-.preview-cover.desktop { aspect-ratio: 6 / 1; }
+/* A capa como fundo do topo, com o mesmo véu escuro da loja. */
+.preview-cover { position: relative; isolation: isolate; display: grid; align-content: end; padding: var(--s3); overflow: hidden; border-radius: 6px; color: #fff; font: 400 1.5rem/1.05 var(--font-display); text-transform: uppercase; overflow-wrap: anywhere; }
+.preview-cover::before { content: ""; position: absolute; inset: 0; z-index: -1; background: rgb(0 0 0 / 0.55); }
+.preview-cover img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
+.preview-cover.phone { width: min(100%, 14rem); aspect-ratio: 4 / 5; }
+.preview-cover.desktop { width: 100%; aspect-ratio: 3 / 1; }
+.panel-app .form .font-picker { display: grid; gap: var(--s2); margin: 0; padding: 0; border: 0; }
+.font-picker .sample { flex: 1; min-width: 0; font: 400 1.375rem/1.4 var(--font-display); overflow-wrap: anywhere; }
+.font-picker [data-font="cartaz"] .sample, .font-picker [data-font="cartaz"].choice .sample { text-transform: uppercase; }
+.panel-app .form .choice input[type="radio"] { flex: none; width: 1.25rem; height: 1.25rem; min-height: 0; padding: 0; }

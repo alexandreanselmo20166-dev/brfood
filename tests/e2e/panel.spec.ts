@@ -137,6 +137,9 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await expect(receiving).toHaveAttribute("aria-checked", "true");
 
   await customer.reload();
+  // A capa é o fundo do topo inteiro, e não uma faixa à parte.
+  const [hero, mural] = await Promise.all([customer.locator("header.store-hero").boundingBox(), customer.locator("img.mural").boundingBox()]);
+  expect(mural?.height).toBeCloseTo(hero?.height ?? 0, 0);
   for (const image of [customer.getByAltText(/^Logo de/), customer.locator("img.mural"), customer.locator("img.art-photo")]) {
     await image.scrollIntoViewIfNeeded();
     await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0);
@@ -199,6 +202,7 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await page.mouse.click(box.x + box.width * 0.9, box.y + box.height * 0.6);
   await expect(code).not.toHaveValue(before);
   await code.fill("#5b1f6e");
+  await page.getByRole("radio", { name: /Manuscrita/ }).check();
   await page.getByLabel("Escolher a cor das letras do topo").check();
   await page.getByRole("group", { name: "Cor das letras do topo" }).getByLabel("Código").fill("#ffc21a");
   await page.getByLabel("Escolher a cor das letras do cardápio").check();
@@ -213,6 +217,8 @@ test("lojista cria a loja e o cardápio, e o cliente vê pelo link", async ({ pa
   await expect(page.locator(".store-hero")).toHaveCSS("background-color", "rgb(91, 31, 110)");
   await customer.reload();
   await expect(customer.locator(".store-hero")).toHaveCSS("color", "rgb(255, 194, 26)");
+  await expect(customer.locator(".store-hero h1")).toHaveCSS("font-family", /Pacifico/);
+  await expect(customer.locator(".store-hero h1")).toHaveCSS("text-transform", "none");
   await expect(customer.locator(".store-hero")).toHaveCSS("background-color", "rgb(91, 31, 110)");
   const size = () => customer.locator(".dish h3").first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
   expect(await size()).toBeGreaterThan(24); // destaque a 100% tem 22px
