@@ -4,15 +4,14 @@ import type { Account } from "../lib/account.server";
 import { readAddress } from "../lib/address";
 import { AddressFields } from "./AddressFields";
 import type { CartLine } from "../lib/cart";
-import { rememberOrder } from "../lib/my-orders";
 import { formatBRL } from "../lib/demo-stores";
 import { isPayment, PAYMENTS, whatsappLink, type Payment } from "../lib/order";
 import type { OrderResult } from "../lib/place-order.server";
 import type { StoreView } from "../lib/store";
 
-type Props = { account?: Account | null; store: StoreView; lines: CartLine[]; subtotal: number; onSent: () => void };
+type Props = { onAccount?: () => void; account?: Account | null; store: StoreView; lines: CartLine[]; subtotal: number; onSent: () => void };
 
-export function Checkout({ account, store, lines, subtotal, onSent }: Props) {
+export function Checkout({ onAccount, account, store, lines, subtotal, onSent }: Props) {
   const fetcher = useFetcher<OrderResult>();
   const areas = store.neighborhoods;
   const delivers = areas.length > 0;
@@ -43,14 +42,23 @@ export function Checkout({ account, store, lines, subtotal, onSent }: Props) {
       name: field("nome"),
       address: field("recebimento") === "entrega" ? [readAddress(draft), field("bairro")].filter(Boolean).join(", ") : null, notes: field("observacao"),
     });
-    // Sem conta, o pedido fica guardado no aparelho; com conta, fica nela.
-    if (!account) rememberOrder(store.slug, { chave, number: result.number, at: Date.now() });
     setDraft(null);
     onSent();
     void navigate(`/loja/${store.slug}/pedido/${chave}`, { state: { whatsapp, qr: result.pix?.qr ?? null } });
   }, [fetcher.data, draft, lines, onSent, store.phone]);
 
   if (lines.length === 0) return null;
+  // Sem conta não há pedido: o carrinho fica guardado enquanto o cliente entra.
+  if (!account && onAccount) {
+    return (
+      <div className="form card">
+        <h3>Entre para finalizar</h3>
+        <p>É rápido: com a sua conta você acompanha o pedido e não preenche tudo de novo.</p>
+        <a className="google" href={`/loja/${store.slug}/google`}>Continuar com Google</a>
+        <button type="button" className="solid" onClick={onAccount}>Cadastrar ou entrar com telefone</button>
+      </div>
+    );
+  }
 
   return (
     <fetcher.Form method="post" className="form card" onSubmit={(e) => setDraft(new FormData(e.currentTarget))}>
@@ -86,7 +94,7 @@ export function Checkout({ account, store, lines, subtotal, onSent }: Props) {
           {Object.entries(PAYMENTS).filter(([id]) => id !== "pix" || store.pixKey || store.pixAuto).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select>
       </label>
-      {payment === "pix" && store.pixAuto && (
+      {payment === "pix" && store.pixAuto && !account?.email && (
         <label>E-mail (o Mercado Pago pede para gerar o Pix)<input name="email" type="email" required maxLength={200} autoComplete="email" /></label>
       )}
       <label>Observação (troco, recado para a loja)<input name="observacao" maxLength={300} /></label>

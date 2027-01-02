@@ -88,6 +88,7 @@ export function AccountDialog({ needsAddress, areas, account, google, slug, stor
             <p>Cadastro só para {storeName}. Nos próximos pedidos seus dados já vêm preenchidos.</p>
             {signup && <label>Seu nome<input name="nome" required minLength={2} maxLength={80} autoComplete="name" /></label>}
             <label>Telefone com DDD<input name="telefone" type="tel" required autoComplete="tel" inputMode="tel" /></label>
+            {signup && <label>E-mail<input name="email" type="email" required maxLength={200} autoComplete="email" /></label>}
             <label>Senha (8 ou mais)<input name="senha" type="password" required minLength={8} maxLength={72} autoComplete={signup ? "new-password" : "current-password"} /></label>
             {fetcher.data && !fetcher.data.ok && <p className="error" role="alert">{fetcher.data.error}</p>}
             <button className="solid" name="intent" value={signup ? "cadastrar" : "entrar"} disabled={fetcher.state !== "idle"}>

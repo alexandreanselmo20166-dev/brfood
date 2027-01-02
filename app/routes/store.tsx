@@ -43,6 +43,9 @@ export async function loader({ params, context, request }: Route.LoaderArgs) {
       : null,
   ]);
   if (!store) throw data(null, { status: 404 });
+  if (account && token) {
+    account.email = (await rpc<string | null>(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, "customer_email", { p_slug: params.slug, p_token: token }).catch(() => null)) ?? "";
+  }
   const asked = new URL(request.url).searchParams.get("google");
   const google: "erro" | "telefone" | null = account ? null : asked === "erro" ? "erro" : asked === "telefone" && readCookie(request, `google_${params.slug}`) ? "telefone" : null;
   // Com dados pessoais na página, nada de cache compartilhado.
@@ -65,6 +68,8 @@ export async function action({ params, context, request }: Route.ActionArgs) {
     case "entrar":
     case "cadastrar": {
       const { token: created, ...result } = await signIn(url, key, slug, form);
+      const email = String(form.get("email") ?? "");
+      if (created && email) await rpc(url, key, "customer_email", { p_slug: slug, p_token: created, p_email: email }).catch(() => null);
       return data(result as AccountResult, { headers: created ? { "Set-Cookie": sessionCookie(slug, created) } : {} });
     }
     case "google-telefone": {
@@ -100,6 +105,12 @@ export async function action({ params, context, request }: Route.ActionArgs) {
       return data({ account: true, ok: true } as AccountResult, { headers: { "Set-Cookie": sessionCookie(slug, "") } });
   }
 
+  // Só pede quem está na conta. O e-mail (do Pix automático) vem dela.
+  const email = token
+    ? await rpc<string | null>(url, key, "customer_email", { p_slug: slug, p_token: token, p_email: String(form.get("email") ?? "") }).catch(() => null)
+    : null;
+  if (email === null) return { ok: false, error: "Entre ou cadastre-se para fazer o pedido." } as OrderResult;
+
   const result = await placeOrder(url, key, slug, form);
   // Avisa a loja sem atrasar a resposta ao cliente; se falhar, o pedido continua valendo.
   if (result.ok) ctx.waitUntil(fetch(`${url}/functions/v1/avisar-pedido`, { method: "POST", signal: AbortSignal.timeout(10_000), body: JSON.stringify({ numero: result.number }) }).catch(() => null));
@@ -113,7 +124,7 @@ export async function action({ params, context, request }: Route.ActionArgs) {
   // Loja com Pix automático: gera a cobrança na conta dela.
   if (result.ok && form.get("pagamento") === "pix") {
     const chave = String(form.get("chave") ?? "");
-    const charge = await payments<{ auto?: boolean; code?: string; qr?: string | null }>(url, { acao: "cobrar", numero: result.number, chave, email: String(form.get("email") ?? "") });
+    const charge = await payments<{ auto?: boolean; code?: string; qr?: string | null }>(url, { acao: "cobrar", numero: result.number, chave, email });
     if (charge.code) return { ...result, pix: { code: charge.code, qr: charge.qr ?? null, chave } } satisfies OrderResult;
     if (charge.error) return { ok: false, error: `${charge.error} Ou escolha outra forma de pagamento.` } as OrderResult;
   }
@@ -135,6 +146,7 @@ function useCart(store: StoreView) {
 export default function Store({ loaderData }: Route.ComponentProps) {
   const { store, demo, account, google } = loaderData;
   const [accountOpen, setAccountOpen] = useState(!!google);
+  const openAccount = useCallback(() => setAccountOpen(true), []);
   const { ready, items, update } = useCart(store);
   const [open, setOpen] = useState<Product | null>(null);
   const [ordered, setOrdered] = useState(false);
@@ -208,7 +220,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
           </dl>
         </div>
       </header>
-      <MyOrders slug={store.slug} account={account?.orders} />
+      <MyOrders slug={store.slug} orders={account?.orders} />
 
       {store.categories.length > 0 && <CategoryNav categories={store.categories} />}
 
@@ -265,7 +277,7 @@ export default function Store({ loaderData }: Route.ComponentProps) {
               <p>Faltam {formatBRL(missing)} para o pedido mínimo.</p>
             </div>
           )}
-          {ready && <Checkout key={account?.phone ?? ""} store={store} account={account} lines={lines} subtotal={subtotal} onSent={clear} />}
+          {ready && <Checkout key={account?.phone ?? ""} store={store} account={account} lines={lines} subtotal={subtotal} onSent={clear} onAccount={demo ? undefined : openAccount} />}
         </aside>
       </main>
 
